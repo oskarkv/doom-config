@@ -1041,7 +1041,7 @@ indented."
       :m "h" 'evil-ex-search-next
       :m "H" 'evil-ex-search-previous
       :m "i" 'evil-forward-char
-      :m "å" 'ace-window
+      :m "å" (cmd (other-window 1))
       :m "ä" 'ace-window
       :m "Ä" 'evil-window-prev
       :m "C-q" 'evil-visual-block
@@ -1634,7 +1634,7 @@ indented."
             magit-log-select-mode-map
             magit-log-mode-map)
       "," doom-leader-map
-      "å" 'ace-window
+      "å" (cmd (other-window 1))
       "ä" 'evil-window-next
       "Ä" 'evil-window-prev
       :n "u" 'previous-line
