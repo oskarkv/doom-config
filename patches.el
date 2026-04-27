@@ -36,6 +36,38 @@
         (server-edit)
       (kill-buffer nil))))
 
+;; This does not work, but this is how the var should look. I updated the
+;; source, but in case I download a new version, I kept this just to show what
+;; it should look like.
+(after! wgsl-ts-mode
+  (setq wgsl-ts-mode--indent-rules
+  `((wgsl
+     ((parent-is "source_file") column-0 0)
+     ((node-is ")") parent-bol 0)
+     ((node-is "]") parent-bol 0)
+     ((and (node-is "}") (parent-is "struct_declaration")) grand-parent 0)
+     ((and (node-is "}") (parent-is "compound_statement")) grand-parent 0)
+     ((and (parent-is "comment") c-ts-common-looking-at-star)
+      c-ts-common-comment-start-after-first-star -1)
+     ((parent-is "comment") prev-adaptive-prefix 0)
+     ((parent-is "arguments") parent-bol wgsl-ts-mode-indent-offset)
+     ((parent-is "assignment_statement") parent-bol wgsl-ts-mode-indent-offset)
+     ((parent-is "array_expression") parent-bol wgsl-ts-mode-indent-offset)
+     ((parent-is "binary_expression") parent-bol wgsl-ts-mode-indent-offset)
+     ((parent-is "compound_statement") grand-parent wgsl-ts-mode-indent-offset)
+     ((parent-is "declaration_list") parent-bol wgsl-ts-mode-indent-offset)
+     ((parent-is "enum_variant_list") parent-bol wgsl-ts-mode-indent-offset)
+     ((parent-is "field_declaration_list") parent-bol wgsl-ts-mode-indent-offset)
+     ((parent-is "field_expression") parent-bol wgsl-ts-mode-indent-offset)
+     ((parent-is "field_initializer_list") parent-bol wgsl-ts-mode-indent-offset)
+     ((parent-is "let_declaration") parent-bol wgsl-ts-mode-indent-offset)
+     ((parent-is "var_declaration") parent-bol wgsl-ts-mode-indent-offset)
+     ((parent-is "parameters") parent-bol wgsl-ts-mode-indent-offset)
+     ((parent-is "parameter_list") parent 0)
+     ((node-is "function_return_type_declaration") parent-bol 2)
+     ((parent-is "struct_pattern") parent-bol wgsl-ts-mode-indent-offset)
+     ((parent-is "struct_declaration") parent-bol wgsl-ts-mode-indent-offset)))))
+
 (after! magit
   ;; Changed unstage from u to x
 ;;;###autoload (autoload 'magit-dispatch "magit" nil t)
@@ -93,7 +125,7 @@
       ("w" "Apply patches"  magit-am)
       ("W" "Format patches" magit-patch)
       ;; x                → magit-reset-quickly
-      ("X" "Reset"          magit-reset)
+      ("R" "Reset"          magit-reset)
       ("y" "Show Refs"      magit-show-refs)
       ("Y" "Cherries"       magit-cherry)
       ("z" "Stash"          magit-stash)
@@ -162,116 +194,123 @@ With universal argument \\[universal-argument], fully unwind thread."
   (eval
    '(setq clojure-font-lock-keywords
           (eval-when-compile
-            (let ((clojure--num-regexp "-?[0-9]+\\(\\.[0-9]+\\)?"))
-              `( ;; Top-level variable definition
-                ;; (,(concat "(\\(?:" clojure--sym-regexp "/\\)?\\("
-                (,(concat "(\\(\\(?:" clojure--sym-regexp "/\\)?"
-                          (regexp-opt '("def" "def-" "defconst" "defonce" "defs"))
-                          ;; variable declarations
-                          "\\)\\>"
-                          ;; Any whitespace
-                          "[ \r\n\t]*"
-                          ;; Possibly type or metadata
-                          "\\(?:#?^\\(?:{[^}]*}\\|\\sw+\\)[ \r\n\t]*\\)*"
-                          "\\(\\sw+\\)?")
-                 (1 font-lock-keyword-face)
-                 (2 font-lock-variable-name-face nil t))
-                ;; Type definition
-                (,(concat "(\\(?:clojure.core/\\)?\\("
-                          (regexp-opt '("defstruct" "deftype" "defprotocol"
-                                        "defrecord" "deftype-"))
-                          ;; type declarations
-                          "\\)\\>"
-                          ;; Any whitespace
-                          "[ \r\n\t]*"
-                          ;; Possibly type or metadata
-                          "\\(?:#?^\\(?:{[^}]*}\\|\\sw+\\)[ \r\n\t]*\\)*"
-                          "\\(\\sw+\\)?")
-                 (1 font-lock-keyword-face)
-                 (2 font-lock-type-face nil t))
-                ;; Function definition (anything that starts with def and is not
-                ;; listed above)
-                (,(concat "(\\(\\(?:" clojure--sym-regexp "/\\)?"
-                          "def[^ \r\n\t]*\\)"
-                          ;; Function declarations
-                          "\\>"
-                          ;; Any whitespace
-                          "[ \r\n\t]*"
-                          ;; Possibly type or metadata
-                          "\\(?:#?^\\(?:{[^}]*}\\|\\sw+\\)[ \r\n\t]*\\)*"
-                          (concat "\\(" clojure--sym-regexp "\\)?"))
-                 (1 font-lock-keyword-face)
-                 (2 font-lock-function-name-face nil t))
-                ;; (fn name? args ...)
-                (,(concat "(\\(?:clojure.core/\\)?\\(fn\\)[ \t]+"
-                          ;; Possibly type
-                          "\\(?:#?^\\sw+[ \t]*\\)?"
-                          ;; Possibly name
-                          "\\(\\sw+\\)?" )
-                 (1 font-lock-keyword-face)
-                 (2 font-lock-function-name-face nil t))
-                ;; lambda arguments - %, %&, %1, %2, etc
-                ("\\<%[&1-9]?" (0 font-lock-variable-name-face))
-                ;; Special forms
-                (,(concat
-                   "("
-                   (regexp-opt
-                    '("def" "do" "if" "let" "let*" "var" "fn" "fn*" "loop" "loop*"
-                      "recur" "throw" "try" "catch" "finally"
-                      "set!" "new" "."
-                      "monitor-enter" "monitor-exit" "quote") t)
-                   "\\>")
-                 1 font-lock-keyword-face)
-                ;; Built-in binding and flow of control forms
-                (,(concat
-                   "(\\(?:clojure.core/\\)?"
-                   (regexp-opt
-                    '("letfn" "case" "cond" "cond->" "cond->>" "condp"
-                      "for" "when" "when-not" "when-let" "when-first" "when-some"
-                      "if-let" "if-not" "if-some"
-                      ".." "->" "->>" "as->" "doto" "and" "or"
-                      "dosync" "doseq" "dotimes" "dorun" "doall"
-                      "ns" "in-ns"
-                      "with-open" "with-local-vars" "binding"
-                      "with-redefs" "with-redefs-fn"
-                      "declare") t)
-                   "\\>")
-                 1 font-lock-keyword-face)
-                ;; Macros similar to let, when, and while
-                ;; (,(rx symbol-start
-                ;;       (or "let" "when" "while") "-"
-                ;;       (1+ (or (syntax word) (syntax symbol)))
-                ;;       symbol-end)
-                ;;  0 font-lock-keyword-face)
-                (,(concat
-                   "\\<"
-                   (regexp-opt
-                    '("*1" "*2" "*3" "*agent*"
-                      "*allow-unresolved-vars*" "*assert*" "*clojure-version*"
-                      "*command-line-args*" "*compile-files*"
-                      "*compile-path*" "*data-readers*" "*default-data-reader-fn*"
-                      "*e" "*err*" "*file*" "*flush-on-newline*"
-                      "*in*" "*macro-meta*" "*math-context*" "*ns*" "*out*"
-                      "*print-dup*" "*print-length*" "*print-level*"
-                      "*print-meta*" "*print-readably*"
-                      "*read-eval*" "*source-path*"
-                      "*unchecked-math*"
-                      "*use-context-classloader*" "*warn-on-reflection*")
-                    t)
-                   "\\>")
-                 0 font-lock-builtin-face)
-                ;; Dynamic variables - *something* or @*something*
-                (,(concat "\\(?:\\<\\|/\\)@?\\(\\*" clojure--sym-regexp "\\*\\)\\>")
-                 1 font-lock-variable-name-face)
-                ;; Global constants - nil, true, false
-                (,(concat
-                   "\\<"
-                   (regexp-opt
-                    '("true" "false" "nil") t)
-                   "\\>")
-                 0 'clojure-number-face)
-                ;; Character literals - \1, \a, \newline, \u0000
-                ("\\\\\\([[:punct:]]\\|[a-z0-9]+\\>\\)" 0 'clojure-character-face)
+           (let ((clojure--num-regexp "-?[0-9]+\\(\\.[0-9]+\\)?"))
+             `( ;; Top-level variable definition
+               ;; (,(concat "(\\(?:" clojure--sym-regexp "/\\)?\\("
+               ;; (,(rx (group "$" (* (or (syntax word) (syntax symbol)))))
+               ;;  (1 'clojure-dollar-face))
+               (,(rx (or line-start (any " \t\r\n(,[{"))
+                     (group "$" (* (or (syntax word) (syntax symbol)))))
+                (1 'clojure-dollar-face))
+               ;; (,(rx (group symbol-start "$" (* (or (syntax word) (syntax symbol)))))
+               ;;  (1 'clojure-dollar-face))
+               (,(concat "(\\(\\(?:" clojure--sym-regexp "/\\)?"
+                         (regexp-opt '("def" "def-" "defconst" "defonce" "defs"))
+                         ;; variable declarations
+                         "\\)\\>"
+                         ;; Any whitespace
+                         "[ \r\n\t]*"
+                         ;; Possibly type or metadata
+                         "\\(?:#?^\\(?:{[^}]*}\\|\\sw+\\)[ \r\n\t]*\\)*"
+                         "\\(\\sw+\\)?")
+                (1 font-lock-keyword-face)
+                (2 font-lock-variable-name-face nil t))
+               ;; Type definition
+               (,(concat "(\\(?:clojure.core/\\)?\\("
+                         (regexp-opt '("defstruct" "deftype" "defprotocol"
+                                       "defrecord" "deftype-"))
+                         ;; type declarations
+                         "\\)\\>"
+                         ;; Any whitespace
+                         "[ \r\n\t]*"
+                         ;; Possibly type or metadata
+                         "\\(?:#?^\\(?:{[^}]*}\\|\\sw+\\)[ \r\n\t]*\\)*"
+                         "\\(\\sw+\\)?")
+                (1 font-lock-keyword-face)
+                (2 font-lock-type-face nil t))
+               ;; Function definition (anything that starts with def and is not
+               ;; listed above)
+               (,(concat "(\\(\\(?:" clojure--sym-regexp "/\\)?"
+                         "def[^ \r\n\t]*\\)"
+                         ;; Function declarations
+                         "\\>"
+                         ;; Any whitespace
+                         "[ \r\n\t]*"
+                         ;; Possibly type or metadata
+                         "\\(?:#?^\\(?:{[^}]*}\\|\\sw+\\)[ \r\n\t]*\\)*"
+                         (concat "\\(" clojure--sym-regexp "\\)?"))
+                (1 font-lock-keyword-face)
+                (2 font-lock-function-name-face nil t))
+               ;; (fn name? args ...)
+               (,(concat "(\\(?:clojure.core/\\)?\\(fn\\)[ \t]+"
+                         ;; Possibly type
+                         "\\(?:#?^\\sw+[ \t]*\\)?"
+                         ;; Possibly name
+                         "\\(\\sw+\\)?" )
+                (1 font-lock-keyword-face)
+                (2 font-lock-function-name-face nil t))
+               ;; lambda arguments - %, %&, %1, %2, etc
+               ("\\<%[&1-9]?" (0 font-lock-variable-name-face))
+               ;; Special forms
+               (,(concat
+                  "("
+                  (regexp-opt
+                   '("def" "do" "if" "let" "let*" "var" "fn" "fn*" "loop" "loop*"
+                     "recur" "throw" "try" "catch" "finally"
+                     "set!" "new" "."
+                     "monitor-enter" "monitor-exit" "quote") t)
+                  "\\>")
+                1 font-lock-keyword-face)
+               ;; Built-in binding and flow of control forms
+               (,(concat
+                  "(\\(?:clojure.core/\\)?"
+                  (regexp-opt
+                   '("letfn" "case" "cond" "cond->" "cond->>" "condp"
+                     "for" "when" "when-not" "when-let" "when-first" "when-some"
+                     "if-let" "if-not" "if-some"
+                     ".." "->" "->>" "as->" "doto" "and" "or"
+                     "dosync" "doseq" "dotimes" "dorun" "doall"
+                     "ns" "in-ns"
+                     "with-open" "with-local-vars" "binding"
+                     "with-redefs" "with-redefs-fn"
+                     "declare") t)
+                  "\\>")
+                1 font-lock-keyword-face)
+               ;; Macros similar to let, when, and while
+               ;; (,(rx symbol-start
+               ;;       (or "let" "when" "while") "-"
+               ;;       (1+ (or (syntax word) (syntax symbol)))
+               ;;       symbol-end)
+               ;;  0 font-lock-keyword-face)
+               (,(concat
+                  "\\<"
+                  (regexp-opt
+                   '("*1" "*2" "*3" "*agent*"
+                     "*allow-unresolved-vars*" "*assert*" "*clojure-version*"
+                     "*command-line-args*" "*compile-files*"
+                     "*compile-path*" "*data-readers*" "*default-data-reader-fn*"
+                     "*e" "*err*" "*file*" "*flush-on-newline*"
+                     "*in*" "*macro-meta*" "*math-context*" "*ns*" "*out*"
+                     "*print-dup*" "*print-length*" "*print-level*"
+                     "*print-meta*" "*print-readably*"
+                     "*read-eval*" "*source-path*"
+                     "*unchecked-math*"
+                     "*use-context-classloader*" "*warn-on-reflection*")
+                   t)
+                  "\\>")
+                0 font-lock-builtin-face)
+               ;; Dynamic variables - *something* or @*something*
+               (,(concat "\\(?:\\<\\|/\\)@?\\(\\*" clojure--sym-regexp "\\*\\)\\>")
+                1 font-lock-variable-name-face)
+               ;; Global constants - nil, true, false
+               (,(concat
+                  "\\<"
+                  (regexp-opt
+                   '("true" "false" "nil") t)
+                  "\\>")
+                0 'clojure-number-face)
+               ;; Character literals - \1, \a, \newline, \u0000
+               ("\\\\\\([[:punct:]]\\|[a-z0-9]+\\>\\)" 0 'clojure-character-face)
 
                 ;; namespace definitions: (ns foo.bar)
                 (,(concat "(\\<ns\\>[ \r\n\t]*"
@@ -335,7 +374,7 @@ With universal argument \\[universal-argument], fully unwind thread."
                  (1 'font-lock-regexp-grouping-construct prepend))
                 ;; ("\\<-?[0-9]+\\(\\.[0-9]+\\)?\\>" 0 'clojure-number-face)
                 (,(rx (and symbol-start
-                           (? "-")
+                           (? (any "+-"))
                            digit
                            (*? any)
                            symbol-end))

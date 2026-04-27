@@ -76,8 +76,8 @@
 (package! elpy
   :recipe (:host github :repo "jorgenschaefer/elpy"))
 
-(package! hy-mode
-  :recipe (:host github :repo "hylang/hy-mode"))
+;; (package! hy-mode
+;;   :recipe (:host github :repo "hylang/hy-mode"))
 
 (package! fcitx
   :recipe (:host github :repo "cute-jumper/fcitx.el"))
@@ -96,9 +96,19 @@
   :recipe (:host github :repo "hexmode/ox-reveal"))
 
 (package! dap-mode)
+
 ;; (package! epresent
 ;;   :recipe (:host github :repo "eschulte/epresent"))
+
+(package! engrave-faces)
 
 (package! eglot)
 
 (package! denote)
+
+(package! rainbow-delimiters)
+
+(package! highlight-numbers)
+
+(package! wgsl-mode
+  :recipe (:host github :repo "acowley/wgsl-ts-mode"))

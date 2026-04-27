@@ -7,7 +7,7 @@
   (interactive)
   (save-excursion
     (let (start end)
-      (goto-char (bol))
+      (goto-char (ok-bol))
       (while (looking-at "\s*;")
         (forward-line -1))
       (forward-line 1)
@@ -23,7 +23,7 @@
   (save-excursion
     (let (start)
       (paredit-backward-up)
-      (goto-char (bol))
+      (goto-char (ok-bol))
       (setq start (point))
       (re-search-forward "\"" nil t)
       (re-search-forward "\"" nil t)
@@ -36,7 +36,7 @@
       (goto-char (point-min))
       (save-excursion
         (re-search-forward regex nil t)
-        (setq prefix (buffer-substring-no-properties (bol) (point))))
+        (setq prefix (buffer-substring-no-properties (ok-bol) (point))))
       ;; Because empty lines in a comment starts with ";;" not ";; "
       (if (s-contains? ";" prefix)
           (while (re-search-forward regex nil t)
@@ -77,8 +77,9 @@
   (interactive)
   (let ((indent (ok-current-line-indent)))
     ;; Find new indent
-    (while (and (= (forward-line 1) 0)
-                (= (ok-current-line-indent) indent)))
+    (while (or (and (= (forward-line 1) 0)
+                    (= (ok-current-line-indent) indent))
+               (org-in-src-block-p)))
     ;; If more indent than previous indent
     (if (> (ok-current-line-indent) indent)
         ;; Look at previous line, might be a list start
@@ -118,7 +119,13 @@
     (goto-char (point-min))
     (while (re-search-forward "^#+" nil t)
       (-let (((start end) (match-data)))
-        (replace-match (s-repeat (- end start) "*"))))))
+        (replace-match (s-repeat (- end start) "*"))))
+    (goto-char (point-min))
+    (let ((i 0))
+      (while (re-search-forward "^```" nil t)
+        (let ((replacement (if (cl-evenp i) "#+BEGIN_SRC" "#+END_SRC")))
+          (replace-match replacement))
+        (setq i (1+ i))))))
 
 (defun ok-replace-org-with-md ()
   (interactive)
@@ -127,6 +134,9 @@
     (while (re-search-forward "^\\*+" nil t)
       (-let (((start end) (match-data)))
         (replace-match (s-repeat (- end start) "#"))))
+    (goto-char (point-min))
+    (while (re-search-forward "#\\+\\(BEGIN\\|END\\)_SRC" nil t)
+      (replace-match "```"))
     (goto-char (point-min))
     (while (re-search-forward "^+" nil t)
       (replace-match "*"))))
@@ -144,50 +154,54 @@ matches in paragraphs or comments, use it."
                       (org-element-at-point)))
            (type (org-element-type element))
            (post-affiliated (org-element-post-affiliated element)))
-      (unless (< p post-affiliated)
-        (cl-case type
-          (comment
-           (save-excursion
-             (forward-line 0)
-             (looking-at "[ \t]*")
-             (concat (match-string 0) "# ")))
-          (footnote-definition "")
-          ((item plain-list)
-           (make-string (org-list-item-body-column post-affiliated) ?\s))
-          (paragraph
-           ;; Fill prefix is usually the same as the current line,
-           ;; unless the paragraph is at the beginning of an item.
-           (let ((parent (org-element-parent element)))
+      ;; If we are inside a source block, return an empty string.
+      ;; This tells the filler there is no prefix to use for wrapping.
+      (if (eq type 'src-block)
+          ""
+        (unless (< p post-affiliated)
+          (cl-case type
+            (comment
              (save-excursion
                (forward-line 0)
-               (cond ((org-element-type-p parent 'item)
-                      (make-string (org-list-item-body-column
-                                    (org-element-begin parent))
-                                   ?\s))
-                     ((and adaptive-fill-regexp
-                           ;; Locally disable
-                           ;; `adaptive-fill-function' to let
-                           ;; `fill-context-prefix' handle
-                           ;; `adaptive-fill-regexp' variable.
-                           (let (adaptive-fill-function)
-                             (fill-context-prefix
-                              post-affiliated
-                              (org-element-end element)))))
-                     ((looking-at "[ \t]+") (match-string 0))
-                     (t  "")))))
-          (comment-block
-           ;; Only fill contents if P is within block boundaries.
-           (let* ((cbeg (save-excursion (goto-char post-affiliated)
-                                        (forward-line)
-                                        (point)))
-                  (cend (save-excursion
-                          (goto-char (org-element-end element))
-                          (skip-chars-backward " \r\t\n")
-                          (line-beginning-position))))
-             (when (and (>= p cbeg) (< p cend))
-               (if (save-excursion (forward-line 0) (looking-at "[ \t]+"))
-                   (match-string 0)
-                 "")))))))))
+               (looking-at "[ \t]*")
+               (concat (match-string 0) "# ")))
+            (footnote-definition "")
+            ((item plain-list)
+             (make-string (org-list-item-body-column post-affiliated) ?\s))
+            (paragraph
+             ;; Fill prefix is usually the same as the current line,
+             ;; unless the paragraph is at the beginning of an item.
+             (let ((parent (org-element-parent element)))
+               (save-excursion
+                 (forward-line 0)
+                 (cond ((org-element-type-p parent 'item)
+                        (make-string (org-list-item-body-column
+                                      (org-element-begin parent))
+                                     ?\s))
+                       ((and adaptive-fill-regexp
+                             ;; Locally disable
+                             ;; `adaptive-fill-function' to let
+                             ;; `fill-context-prefix' handle
+                             ;; `adaptive-fill-regexp' variable.
+                             (let (adaptive-fill-function)
+                               (fill-context-prefix
+                                post-affiliated
+                                (org-element-end element)))))
+                       ((looking-at "[ \t]+") (match-string 0))
+                       (t  "")))))
+            (comment-block
+             ;; Only fill contents if P is within block boundaries.
+             (let* ((cbeg (save-excursion (goto-char post-affiliated)
+                                          (forward-line)
+                                          (point)))
+                    (cend (save-excursion
+                            (goto-char (org-element-end element))
+                            (skip-chars-backward " \r\t\n")
+                            (line-beginning-position))))
+               (when (and (>= p cbeg) (< p cend))
+                 (if (save-excursion (forward-line 0) (looking-at "[ \t]+"))
+                     (match-string 0)
+                   ""))))))))))
 
 (defun ok--fill-buffer-as-markdown ()
   (save-excursion
@@ -213,7 +227,22 @@ matches in paragraphs or comments, use it."
                                             (if (s-starts-with? ";" result)
                                                 ""
                                               result)))))
-            (fill-region (point-min) (point-max)))
+            ;; Don't fill SRC blocks
+            (goto-char (point-min))
+            (while (not (eobp))
+              (let* ((element (org-element-at-point))
+                     (type (org-element-type element))
+                     (begin (org-element-begin element))
+                     (end (org-element-end element)))
+                (if (eq type 'src-block)
+                    (goto-char end)
+                  ;; For everything else, fill it.
+                  ;; We use 't' for the 4th arg (NOSUFFIX) to keep it stable.
+                  (fill-region begin end nil t)
+                  (goto-char (org-element-end (org-element-at-point))))))
+            ;; Old way (before above things with src blocks)
+            ;; (fill-region (point-min) (point-max))
+            )
           (ok-remove-paragraph-breakers)
           (ok-replace-org-with-md)
           (markdown-mode)

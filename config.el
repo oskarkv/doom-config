@@ -1,5 +1,6 @@
 ;;; $DOOMDIR/config.el -*- lexical-binding: t; -*-
 (add-load-path! "/home/oskar/.doom.d/")
+;; (require 'iso-transl)
 (require 'evil)
 (require 'tsexp)
 (require 'utils)
@@ -12,6 +13,41 @@
 ;;(require 'dap-swi-prolog)
 (require 'fill-as-markdown)
 ;; (global-undo-tree-mode)
+;; (define-key key-translation-map (kbd "<dead-acute>") nil)
+;; (define-key local-function-key-map (kbd "<dead-acute>") nil)
+;; (define-key input-decode-map (kbd "<dead-acute>") nil)
+;; ;; Check what it's currently bound to in different states
+;; (lookup-key evil-normal-state-map (kbd "<dead-acute>"))
+;; (lookup-key evil-insert-state-map (kbd "<dead-acute>"))
+;; (defun my/show-key-event ()
+;;   (interactive)
+;;   (let ((key (read-event "Press your dead-acute key: ")))
+;;     (message "Event: %S, Type: %s" key (type-of key))))
+;; (my/show-key-event)
+;; (lookup-key key-translation-map [dead-acute])
+;; (lookup-key local-function-key-map [dead-acute])
+;; (lookup-key input-decode-map [dead-acute])
+;; Disables the completion popup as you type when using corfu
+;; (after! corfu
+;;   (setq corfu-auto nil))
+
+(after! ox-latex
+  (setf (alist-get 'verbatim org-latex-text-markup-alist) "\\textverb{%s}"
+        ;;(alist-get 'code org-latex-text-markup-alist) "\\texttt{%s}")
+        ))
+
+(defadvice! fixed-org-persist--read-elisp-file-a (fn &rest args)
+  :around #'org-persist--read-elisp-file
+  (let ((warning-minimum-log-level :emergency))
+    (apply fn args)))
+
+(let ((backend 'engraved))
+  ;; (setq! org-latex-listings backend)
+  (setq! org-latex-src-block-backend backend))
+
+(setq! org-latex-pdf-process
+'("bb /home/oskar/fixtex.clj %f"
+  "latexmk -f -pdf -%latex -shell-escape -interaction=nonstopmode -output-directory=%o %f"))
 
 ;; RET vs <return>:
 ;; Emacs considers RET (\n) and <return> as distinct events. GUI Emacs emits
@@ -44,6 +80,7 @@
 ;; `load-theme' function. This is the default:
 ;; (setq doom-theme 'doom-molokai)
 (load-theme 'doom-molokai t)
+;; (load-theme 'my-pdf t)
 
 ;; If you use `org' and don't want your org files in the default location below,
 ;; change `org-directory'. It must be set before org loads!
@@ -122,6 +159,7 @@ boolean is non-nil, also unbinds TAB in that mode."
 (defface rainbow-delimiters-depth-11-face '((t (:foreground "#9933FF"))) "")
 (defface clojure-quote-face '((t (:foreground "#ff0088"))) "")
 (defface clojure-number-face '((t (:foreground "#d419ff"))) "")
+(defface clojure-dollar-face '((t (:foreground "#EFBF04"))) "")
 (setq rainbow-delimiters-max-face-count 11)
 (custom-set-faces!
   ;; '(font-lock-keyword-face :foreground "#fb2874")
@@ -433,12 +471,13 @@ Works with evil."
     (cljr--ensure-op-supported "clean-ns")
     (cider-eval-ns-form)
     (cljr--clean-ns nil nil)
-    (when utils?
-      (save-excursion
-        (goto-char (point-min))
-        (re-search-forward ":require" nil t)
-        (insert "[game.utils :refer :all]"))
-      (cljr--clean-ns nil t))))
+    ;; (when utils?
+    ;;   (save-excursion
+    ;;     (goto-char (point-min))
+    ;;     (re-search-forward ":require" nil t)
+    ;;     (insert "[game.utils :refer :all]"))
+    ;;   (cljr--clean-ns nil t))
+    ))
 
 
 ;;; Settings
@@ -647,6 +686,8 @@ BUF should be skipped over by functions like `next-buffer' and `other-buffer'."
 (add-to-list 'auto-mode-alist '("\\.joke\\'" . clojure-mode))
 (add-to-list 'auto-mode-alist '("\\.tsx\\'" . js-jsx-mode))
 (add-to-list 'auto-mode-alist '("\\.pl\\'" . prolog-mode))
+(add-to-list 'auto-mode-alist '("\\.wgsl\\'" . wgsl-ts-mode))
+
 ;; Don't ask before quitting
 (setq confirm-kill-emacs nil)
 
@@ -674,6 +715,7 @@ BUF should be skipped over by functions like `next-buffer' and `other-buffer'."
 
 (after! org
   ;; (remove-hook! 'org-tab-first-hook #'+org-yas-expand-maybe-h)
+
   (setq-hook! 'org-mode-hook
     fill-nobreak-predicate
     (lambda ()
@@ -786,6 +828,8 @@ BUF should be skipped over by functions like `next-buffer' and `other-buffer'."
 
   (add-hook! 'clojure-mode-hook (highlight-numbers-mode -1))
   (add-hook! 'clojure-mode-hook (setq fill-column 90))
+  ;; (add-hook! 'clojure-mode-hook
+  ;;   (setq-local cider-clojure-cli-aliases ":storm"))
 
   ;; My attempt at stopping the automatic removal of manually added indent, i.e.
   ;; typing space, then text, removed the space before (in docstrings).
@@ -854,7 +898,63 @@ BUF should be skipped over by functions like `next-buffer' and `other-buffer'."
           (with-gensyms 1))
         t))
 
+(after! treesit
+  (add-to-list 'treesit-language-source-alist
+               '(wgsl "https://github.com/szebniok/tree-sitter-wgsl")))
+
 (after! cider
+  (defun ok-clj-run-main ()
+    (interactive)
+    (cider-interactive-eval "(game.core/-main)"))
+  (defun ok-clj-refresh-all ()
+    (interactive)
+    (cider-interactive-eval "(do (require 'clj-reload.core) (clj-reload.core/reload))"))
+  ;; (defun ok-clj-refresh ()
+  ;;   (interactive)
+  ;;   (cider-interactive-eval "(do (require '[clojure.tools.namespace.repl :as tnr]) (tnr/refresh))"))
+
+  ;; (defun ok-cider-restart-and-run ()
+  ;;   (interactive)
+  ;;   (let ((code-buffer (current-buffer))
+  ;;         (ns (clojure-find-ns)))
+  ;;     (ok-cider-quit)
+  ;;     ;; (ignore-errors (cider-quit))
+  ;;     (letrec ((hook (lambda ()
+  ;;                      (remove-hook 'cider-connected-hook hook)
+  ;;                      (with-current-buffer code-buffer
+  ;;                        (run-with-timer
+  ;;                         5 nil
+  ;;                         (lambda ()
+  ;;                           (cider-eval-buffer)
+  ;;                           (cider-repl-set-ns ns)
+  ;;                           (cider-switch-to-repl-buffer)))))))
+  ;;       (remove-hook 'cider-connected-hook hook)
+  ;;       (add-hook 'cider-connected-hook hook)
+  ;;       (with-current-buffer code-buffer
+  ;;         (cider-jack-in-clj nil)))))
+
+  (defun ok-cider-restart-and-run ()
+    (interactive)
+    (let ((code-buffer (current-buffer))
+          (ns (clojure-find-ns)))
+      (ok-cider-quit)
+      ;; (ignore-errors (cider-quit))
+      (letrec ((hook (lambda ()
+                       (remove-hook 'cider-connected-hook hook)
+                       (with-current-buffer code-buffer
+                         (cider-interactive-eval
+                          "(require 'oskarkv.utils)"
+                          (lambda (response)
+                            (when (member "done" (nrepl-dict-get response "status"))
+                              (with-current-buffer code-buffer
+                                (cider-eval-buffer))
+                              (cider-repl-set-ns ns)
+                              (cider-switch-to-repl-buffer))))))))
+        (remove-hook 'cider-connected-hook hook)
+        (add-hook 'cider-connected-hook hook)
+        (with-current-buffer code-buffer
+          (cider-jack-in-clj nil)))))
+
   (set-popup-rules!
     '(("^\\*cider-error*" :ignore t)
       ("^\\*cider-repl" :ignore t)
@@ -881,6 +981,18 @@ BUF should be skipped over by functions like `next-buffer' and `other-buffer'."
 
 (defalias 'ok-cider-eval-form (ok-eval-form-builder cider-eval-region))
 
+(defun ok-cider-quit ()
+  "Quit CIDER and kill all related processes."
+  (interactive)
+  ;; (cider-quit)
+  (let ((kill-buffer-query-functions nil))
+    (kill-matching-buffers ".*cider-repl.*" nil t)))
+
+(defun ok-cider-restart ()
+  (interactive)
+  (ok-cider-quit)
+  (call-interactively #'cider-jack-in-clj&cljs))
+
 (defun ok-cider-eval (form-string)
   (cider-interactive-eval form-string nil nil (cider--nrepl-pr-request-map)))
 
@@ -894,7 +1006,7 @@ BUF should be skipped over by functions like `next-buffer' and `other-buffer'."
 indented."
   (save-excursion
     (paredit-backward-up)
-    (- (point) (bol))))
+    (- (point) (ok-bol))))
 
 (defun ok-clojure-fill-paragraph ()
   (interactive)
@@ -906,15 +1018,15 @@ indented."
             (re-search-forward "[^\s-]")
             (ok-fill-docstring-as-markdown))
         (if (or (clojure--in-comment-p)
-                (progn (goto-char (bol)) (looking-at-p "\s*;")))
+                (progn (goto-char (ok-bol)) (looking-at-p "\s*;")))
             (let ((fill-column (- clojure-docstring-fill-column
                                   (ok-current-line-indent) 3)))
               (ok-fill-comment-as-markdown))
           (clojure-fill-paragraph)))
       (when (ignore-errors (paredit-backward-up))
-        (when (> (- (point) (bol)) 2)
+        (when (> (- (point) (ok-bol)) 2)
           (forward-char)
-          (evil-execute-macro 1 "=as"))))))
+          (evil-execute-macro 1 (kbd "=as")))))))
 
 (defun ok-rebind-in-all-maps* (start end exclude-list to from)
   (mapatoms (lambda (sym)
@@ -946,16 +1058,56 @@ indented."
       (backward-char)
       (insert "`"))))
 
-(map! :map lsp-signature-mode-map
-      :n "M-p" nil
-      "M-p" nil)
-
 (after! yasnippet
   (map! :map yas-minor-mode-map
         :i "s-<tab>" yas-maybe-expand
         )
   (add-hook 'yas-minor-mode-hook
             (fn (yas-activate-extra-mode 'fundamental-mode))))
+
+;; Map for acute accents (most common Spanish accents)
+(defconst my/acute-accent-map
+  '((?a . "á") (?e . "é") (?i . "í") (?o . "ó") (?u . "ú")
+    (?A . "Á") (?E . "É") (?I . "Í") (?O . "Ó") (?U . "Ú")
+    (?y . "ý") (?Y . "Ý")
+    (?c . "ć") (?C . "Ć")
+    (?n . "ń") (?N . "Ń")
+    (?s . "ś") (?S . "Ś")
+    (?z . "ź") (?Z . "Ź")
+    (?\s . "´")
+    (?´ . "´")))
+
+(defun my/insert-acute-accent ()
+  "Wait for next character and insert accented version."
+  (interactive)
+  (let* ((event (read-event "Accent: "))
+         ;; Handle both characters and key events
+         (next-char (if (characterp event)
+                        event
+                      ;; If it's a key event (like pressing dead-acute again)
+                      (if (eq event 'dead-acute)
+                          ;; Treat as wanting standalone accent
+                          ?´
+                        nil)))
+         (accented (when next-char
+                    (alist-get next-char my/acute-accent-map))))
+    (cond
+     (accented (insert accented))
+     (next-char (insert "´" (char-to-string next-char)))
+     ;; If we got a non-character event we don't understand, insert standalone accent
+     (t (insert "´")))))
+
+;; Bind dead-acute in different Evil states
+(after! evil
+  ;; In normal mode: bind to whatever you want (replace with your function)
+  (map! :n [dead-acute] (cmd (call-interactively #'other-window)))
+  (setq evil-indent-convert-tabs nil))
+
+  ;; In insert mode: trigger accent insertion
+  ;; (map! :i [dead-acute] #'my/insert-acute-accent)
+
+  ;; Optional: in visual mode, maybe same as normal?
+  ;; (map! :v [dead-acute] #'your-function-here))
 
 (map! :i "C-§" (cmd (insert "§"))
       :e "C-," 'evil-exit-emacs-state
@@ -976,11 +1128,13 @@ indented."
       :r "§" 'evil-normal-state
       :r [escape] 'evil-normal-state
       :nmvi "TAB" nil
-      :n "C-r" 'undo-redo
+      :n "C-r" 'undo-tree-redo
       "C-i" 'end-of-line
       "C-n" 'beginning-of-line
       "C-s" 'save-buffer
-      "C-ä" 'other-window
+      ;; "<dead-acute>" nil
+      ;; "<dead-acute>" (cmd (call-interactively #'other-window))
+      "C-ä" (cmd (call-interactively #'other-window))
       "C-å" 'ace-window
       "M-c" 'evil-snipe-repeat-reverse
       "M-v" 'evil-snipe-repeat
@@ -1020,6 +1174,7 @@ indented."
       :n "k" 'undo
       :n "E" 'ok-evil-join
       :n "Å" 'newline-and-indent
+      :n "Ñ" 'newline-and-indent
       :n "l" 'evil-insert
       :n "L" 'evil-insert-line
       :n "C-x" 'evil-numbers/inc-at-pt
@@ -1041,8 +1196,10 @@ indented."
       :m "h" 'evil-ex-search-next
       :m "H" 'evil-ex-search-previous
       :m "i" 'evil-forward-char
-      :m "å" (cmd (other-window 1))
-      :m "ä" 'ace-window
+      :m "å" 'ace-window
+      :m "ä" (cmd (call-interactively #'other-window))
+      ;; :m "<dead-acute>" (cmd (call-interactively #'other-window))
+      ;; :m "<dead-acute>" nil
       :m "Ä" 'evil-window-prev
       :m "C-q" 'evil-visual-block
       :m "<C-i>" nil
@@ -1065,24 +1222,41 @@ indented."
       :n "q" 'ok-wrap-word-in-backticks
       :nv "f" 'fill-paragraph)
 
-(map! :map cider-popup-buffer-mode-map
-      :n "q" 'cider-popup-buffer-quit)
+(map! :map (compilation-mode-map
+            compilation-minor-mode-map
+            makefile-mode-map
+            lsp-signature-mode-map)
+      "M-p" nil
+      :n "M-p" nil)
 
-(map! :map makefile-mode-map
-      "M-p" nil)
-
-(map! :after company
-      :map company-active-map
-      "C-e" 'company-select-next
-      "C-u" 'company-select-previous)
+(map! :after cider-mode
+      :map cider-test-report-mode-map
+      "M-p" nil
+      :n "M-p" nil)
 
 (map! :map comint-mode-map
       "," nil
       "M-f" nil
       "M-p" nil)
 
+(map! :map dirvish-mode-map
+      "M-f" nil
+      :n "M-f" nil)
+
 (map! :map help-mode-map
       :n "i" nil)
+
+(map! :after markdown-mode
+      :map markdown-mode-map
+      "M-p" nil)
+
+(map! :map cider-popup-buffer-mode-map
+      :n "q" 'cider-popup-buffer-quit)
+
+(map! :after company
+      :map company-active-map
+      "C-e" 'company-select-next
+      "C-u" 'company-select-previous)
 
 (defun ok-hy-eval-toplevel ()
   (interactive)
@@ -1158,12 +1332,13 @@ indented."
   (setq dap-python-debugger 'debugpy)
   (add-hook! 'python-mode-hook
     (setenv "PAGER" "cat")
-    (require 'lsp-jedi)
+    ;; (require 'lsp-jedi)
     (tree-sitter-mode)
     ;; (ok-set-jedi-extra-paths)
-    (lsp)
+    ;; (lsp)
     (setq-local dap-python-executable (with-venv (executable-find "python")))
-    (lsp-ui-mode 0))
+    ;; (lsp-ui-mode 0)
+    )
   ;; Don't format with LSP formatter
   (setq-hook! 'python-mode-hook +format-with-lsp nil))
 
@@ -1247,7 +1422,11 @@ indented."
 (map! :map minibuffer-local-map
       "C-n" 'evil-backward-word-begin
       "C-i" 'evil-forward-word-end
+      "C-<return>" 'exit-minibuffer
       "M-n" 'doom/delete-backward-word)
+
+(map! :map vertico-map
+      "C-<return>" 'vertico-exit-input)
 
 (defun open-prolog-history ()
   (interactive)
@@ -1373,10 +1552,6 @@ indented."
       :n "dd" 'ok-prolog-help
       :n "da" 'ok-prolog-apropos)
 
-(map! :after markdown-mode
-      :map markdown-mode-map
-      "M-p" nil)
-
 (defun ok-org-fix-blank-lines ()
   (interactive)
   (goto-char 1)
@@ -1449,7 +1624,7 @@ indented."
       :n "e" 'org-edit-special
       :n "i" '(lambda (s) (interactive "sCustom ID: ")
                 (org-set-property "CUSTOM_ID" s))
-      :v "t" 'org-table-create-or-convert-from-region
+      ;; :v "t" 'org-table-create-or-convert-from-region
       :map org-src-mode-map
       :n "ce" 'org-edit-src-exit
       :n "cc" 'org-edit-src-abort
@@ -1634,9 +1809,10 @@ indented."
             magit-log-select-mode-map
             magit-log-mode-map)
       "," doom-leader-map
-      "å" (cmd (other-window 1))
-      "ä" 'evil-window-next
-      "Ä" 'evil-window-prev
+      "å" 'evil-window-next
+      "ä" (cmd (call-interactively #'other-window))
+      ;; "<dead-acute>" (cmd (call-interactively #'other-window))
+      ;; "<dead-acute>" nil
       :n "u" 'previous-line
       :n "e" 'next-line
       :v "u" 'evil-previous-visual-line
@@ -1761,7 +1937,7 @@ indented."
       :n "ef" 'ok-cider-eval-form
       :n "en" 'cider-eval-ns-form
       :n "et" 'cider-eval-defun-at-point
-      :n "er" 'ok-clojure-refresh
+      :n "er" 'ok-clj-refresh-all
       :n "gn" 'cider-find-ns
       :n "gr" 'cider-find-resource
       :n "jb" 'cider-jack-in-clj&cljs
@@ -1775,7 +1951,8 @@ indented."
       :n "rl" 'clojure-thread-last-all
       :n "rnr" (cmd (cider-switch-to-repl-buffer t) (sleep-for 0 100) (cider-set-repl-type 'cljs))
       :n "rns" 'cider-repl-set-ns
-      :n "rr" 'cider-switch-to-repl-buffer
+      :n "rr" 'ok-cider-restart-and-run
+      :n "ee" 'ok-clj-run-main
       :n "rt" 'clojure-thread
       :n "ru" 'clojure-unwind
       :n "sw" 'cider-find-var
