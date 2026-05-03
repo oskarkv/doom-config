@@ -330,7 +330,7 @@ leading whitespace)."
       (goto-char beg)
       ;; (when (= (char-after) ?#) (forward-char))
       ;; (forward-char)
-      (sp-raise-sexp))))
+      (paredit-raise-sexp))))
 
 (defun esexp--transpose-sexps-no-error (&optional arg)
   (interactive "p")
