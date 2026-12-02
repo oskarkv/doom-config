@@ -13,5 +13,4 @@
       :n "eb" 'python-shell-send-buffer
       :n "ef" 'python-shell-send-defun
       :n "et" (cmd! (python-shell-send-region (pos-bol) (pos-eol)))
-      :v "et" 'python-shell-send-region
-      :n "f" 'python-fill-paragraph)
+      :v "et" 'python-shell-send-region)

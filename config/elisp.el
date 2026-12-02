@@ -14,6 +14,12 @@ Plain `eval-region' is silent, so it's hard to tell that it did anything."
   (interactive)
   (apply #'ok-eval-region (esexp-true-form-positions)))
 
+;; Elisp docstrings: the first line is a summary of its own (checkdoc
+;; wants that), and the other lines start in column 0.
+(setq-hook! 'emacs-lisp-mode-hook
+  ok-markdown-separate-first-line t
+  ok-markdown-docstring-indent 0)
+
 (map! :map (emacs-lisp-mode-map lisp-interaction-mode-map)
       :prefix "SPC"
       :n "dd" 'describe-symbol

@@ -7,6 +7,8 @@
 
 (defun ok-clojure-mode-setup-h ()
   "Set up a Clojure buffer."
+  ;; Fill comments and docstrings (SPC f) to the docstring fill column.
+  (setq-local ok-markdown-fill-column clojure-docstring-fill-column)
   ;; Stop electric-indent from removing indentation I add by hand, e.g.
   ;; leading spaces in docstrings.
   (setq electric-indent-inhibit t))
@@ -200,41 +202,6 @@ With universal argument \\[universal-argument], fully unwind thread."
 
 (advice-add 'clojure-unwind :override #'ok-clojure-unwind)
 
-;;@ Filling docstrings and comments as markdown
-
-(defun ok-before-docstring-p ()
-  "Return non-nil if the next non-whitespace character is in a docstring."
-  (save-excursion
-    (re-search-forward "[^\s-]")
-    (clojure-in-docstring-p)))
-
-(defun ok-clojure-docstring-indent ()
-  "Return the column of the opening quote of the docstring at point."
-  (save-excursion
-    (paredit-backward-up)
-    (- (point) (ok-bol))))
-
-(defun ok-clojure-fill-paragraph ()
-  "Fill the docstring or comment at point as markdown.
-Outside docstrings and comments, use `clojure-fill-paragraph'."
-  (interactive)
-  (with-undo-amalgamate
-    (save-excursion
-      (cond
-       ((ok-before-docstring-p)
-        (let ((fill-column (- clojure-docstring-fill-column
-                              (ok-clojure-docstring-indent)
-                              1)))
-          (re-search-forward "[^\s-]")
-          (ok-fill-docstring-as-markdown)))
-       ((or (clojure--in-comment-p)
-            (progn (goto-char (ok-bol)) (looking-at-p "\s*;")))
-        (let ((fill-column (- clojure-docstring-fill-column
-                              (ok-current-line-indent)
-                              3)))
-          (ok-fill-comment-as-markdown)))
-       (t (clojure-fill-paragraph))))))
-
 ;;@ CIDER
 
 (after! cider
@@ -382,10 +349,6 @@ Bound to SPC c in Clojure buffers.")
 (map! :after cider
       :map cider-popup-buffer-mode-map
       :n "q" 'cider-popup-buffer-quit)
-
-(map! :map clojure-mode-map
-      :prefix "SPC"
-      :n "f" 'ok-clojure-fill-paragraph)
 
 (map! :after (:or clojure-mode cider)
       :map (clojure-mode-map cider-repl-mode-map)

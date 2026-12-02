@@ -594,6 +594,11 @@ Then unbind TAB in KEYMAP."
       :n "q" 'ok-wrap-word-in-backticks
       :nv "f" 'fill-paragraph)
 
+;; In code, fill comments and docstrings as markdown.
+(map! :map prog-mode-map
+      :prefix "SPC"
+      :n "f" 'ok-fill-as-markdown)
+
 ;;@@ Leader (,)
 
 (map! :leader
