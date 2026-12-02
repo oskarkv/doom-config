@@ -1,7 +1,7 @@
 ;;; config/clojure.el -*- lexical-binding: t; -*-
 
-;; Clojure: clojure-mode, indentation, docstrings, CIDER, clj-refactor and
-;; Portal. Font-lock and indentation patches are in `lisp/patches.el`.
+;; Clojure: clojure-mode, font lock, indentation, docstrings, CIDER,
+;; clj-refactor and Portal.
 
 ;;@ clojure-mode
 
@@ -75,6 +75,131 @@
                   (with-gensyms 1)))
     (put-clojure-indent (car spec) (cadr spec))))
 
+;;@@ Font lock
+
+;; My rules are added around clojure-mode's own. Font lock applies rules
+;; in order, and text that one rule has highlighted is left alone by the
+;; later ones, so the rules that come first win.
+
+(defface clojure-quote-face '((t (:foreground "#ff0088")))
+  "Face for the quote characters ~ @ ' ` and #.")
+
+(defface clojure-number-face '((t (:foreground "#d419ff")))
+  "Face for numbers, and for true, false and nil.")
+
+(defface clojure-dollar-face '((t (:foreground "#EFBF04")))
+  "Face for symbols starting with $.")
+
+(defun ok-clojure-def-rule (def-regexp face)
+  "Return a font lock rule for `(def name ...)`-like forms.
+DEF-REGEXP matches the def symbol, which gets the keyword face. The name
+after it (possibly after type hints or metadata) gets FACE."
+  `(,(concat "(\\(\\(?:" clojure--sym-regexp "/\\)?" def-regexp "\\)\\>"
+             "[ \r\n\t]*"
+             "\\(?:#?^\\(?:{[^}]*}\\|\\sw+\\)[ \r\n\t]*\\)*"
+             "\\(" clojure--sym-regexp "\\)?")
+    (1 font-lock-keyword-face)
+    (2 ,face nil t)))
+
+(defun ok-clojure-unwanted-font-lock-rule-p (rule)
+  "Return non-nil for the clojure-mode font lock RULEs I don't want.
+One makes any `let-...`, `when-...` or `while-...` symbol a keyword. The
+other gives the alias in `str/join` the type face; without it, CIDER
+highlights all of `str/join` as a function."
+  (pcase rule
+    (`(,(and (pred stringp) regexp) 0 font-lock-keyword-face)
+     (string-match-p regexp "when-something"))
+    (`(,_ (1 font-lock-type-face) (2 nil) (3 nil)) t)))
+
+(after! clojure-mode
+  (setq clojure-font-lock-keywords
+        (append
+         ;; Before clojure-mode's rules, so these win.
+         `(;; Symbols starting with $
+           (,(rx (or line-start (any " \t\r\n(,[{"))
+                 (group "$" (* (or (syntax word) (syntax symbol)))))
+            (1 'clojure-dollar-face))
+           ;; Definitions of variables, types and functions. Any def-form
+           ;; not listed is taken to define a function.
+           ,(ok-clojure-def-rule
+             (regexp-opt '("def" "def-" "defconst" "defonce" "defs"))
+             'font-lock-variable-name-face)
+           ,(ok-clojure-def-rule
+             (regexp-opt '("defstruct" "deftype" "deftype-" "defprotocol"
+                           "defrecord"))
+             'font-lock-type-face)
+           ,(ok-clojure-def-rule "def[^ \r\n\t]*"
+                                 'font-lock-function-name-face)
+           (,(rx symbol-start (or "true" "false" "nil") symbol-end)
+            0 'clojure-number-face))
+         (seq-remove #'ok-clojure-unwanted-font-lock-rule-p
+                     clojure-font-lock-keywords)
+         ;; After clojure-mode's rules, so these only apply to text nothing
+         ;; else has highlighted (e.g. not to the 1 in the character \1).
+         `((,(rx symbol-start (? (any "+-")) digit (*? any) symbol-end)
+            0 'clojure-number-face)
+           ("[~@'`#]" 0 'clojure-quote-face)))))
+
+;;@@ Docstring indentation
+
+(defun ok-clojure-indent-docstring-line ()
+  "Indent a docstring line to line up with the text after the quote.
+Return non-nil if the line is in a docstring. Used as `:before-until'
+advice, so `clojure-indent-line' only runs for other lines. (By default
+it indents docstrings by `clojure-docstring-fill-prefix-width' spaces,
+regardless of where the docstring is.)"
+  (when-let* ((start (save-excursion
+                       (forward-line 0)
+                       (and (clojure-in-docstring-p)
+                            (nth 8 (syntax-ppss))))))
+    (let ((column (save-excursion
+                    (goto-char start)
+                    (1+ (current-column)))))
+      (if (<= (current-column) (current-indentation))
+          (indent-line-to column)
+        (save-excursion (indent-line-to column))))
+    t))
+
+(advice-add 'clojure-indent-line :before-until
+            #'ok-clojure-indent-docstring-line)
+
+;;@@ Unwinding threading macros
+
+;; `clojure-unwind' (SPC ru) only knows -> and ->>, and its regexps are
+;; hard-coded. This is a copy that also handles my ->$, ->>$, +>$ and
+;; +>>$. The only changes are `[-+]>` instead of `->` in the regexps, and
+;; an optional `$` after the arrow.
+(defun ok-clojure-unwind (&optional n)
+  "Unwind thread at point or above point by N levels.
+Like `clojure-unwind', but also for ->$, ->>$, +>$ and +>>$.
+With universal argument \\[universal-argument], fully unwind thread."
+  (interactive "P")
+  (setq n (cond ((equal n '(4)) 999)
+                (n) (1)))
+  (save-excursion
+    (let ((limit (save-excursion
+                   (beginning-of-defun-raw)
+                   (point))))
+      (ignore-errors
+        (when (looking-at "(")
+          (forward-char 1)
+          (forward-sexp 1)))
+      (while (> n 0)
+        (search-backward-regexp "([^-]*[-+]>" limit)
+        (if (clojure--nothing-more-to-unwind)
+            (progn (clojure--pop-out-of-threading)
+                   (clojure--fix-sexp-whitespace)
+                   ;; Break out of the loop.
+                   (setq n 0))
+          (down-list)
+          (cond
+           ((looking-at "[^-]*[-+]>\\$?\\_>") (clojure--unwind-first))
+           ((looking-at "[^-]*[-+]>>\\$?\\_>") (clojure--unwind-last)))
+          (clojure--fix-sexp-whitespace 'move-out)
+          (setq n (1- n)))))))
+
+(advice-add 'clojure-unwind :override #'ok-clojure-unwind)
+
 ;;@ Filling docstrings and comments as markdown
 
 (defun ok-before-docstring-p ()
@@ -129,6 +254,31 @@ Outside docstrings and comments, use `clojure-fill-paragraph'."
 
 (add-hook 'cider-inspector-mode-hook #'evil-emacs-state)
 (add-hook 'cider-repl-mode-hook #'rainbow-delimiters-mode)
+
+;; CIDER's dynamic font lock doesn't highlight locals as functions, and it
+;; finds the locals of `(def v (f x))` as if `(f x)` were an arglist. So
+;; `f` is taken for a local, and isn't highlighted as a function.
+(defun ok-cider-no-locals-in-def-a (fn &rest args)
+  "Call FN with ARGS, except right after `(def` or `(defconst`."
+  (unless (looking-back "(\\(?:def\\|defconst\\)" (pos-bol))
+    (apply fn args)))
+
+(advice-add 'cider--read-locals-from-arglist :around
+            #'ok-cider-no-locals-in-def-a)
+
+;; My docstring lines line up with the text after the opening quote. The
+;; doc buffer indents the docstring's first line by two spaces, so the
+;; other lines end up one space further in. Remove that space.
+(defun ok-cider-docview-dedent-a (args)
+  "Dedent the docstring in ARGS, the args of `cider-docview-render-info'."
+  (pcase-let ((`(,buffer ,info . ,rest) args))
+    (when-let* ((doc (nrepl-dict-get info "doc")))
+      (setq info (nrepl-dict-put (copy-sequence info) "doc"
+                                 (replace-regexp-in-string "\n " "\n" doc))))
+    `(,buffer ,info ,@rest)))
+
+(advice-add 'cider-docview-render-info :filter-args
+            #'ok-cider-docview-dedent-a)
 
 (defun ok-cider-quit ()
   "Quit CIDER by killing all REPL buffers (and thus their processes)."

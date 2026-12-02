@@ -22,7 +22,6 @@ I mostly write Clojure, some Elisp and a little Python.
 - =lisp/= :: My own libraries, on the load path:
   - =utils.el= :: Small generic helpers (=ok-bol=, =ok-case=, =str=,
     ...).
-  - =patches.el= :: Redefinitions of functions in other packages.
   - =esexp.el= :: Structural editing of s-expressions with evil.
   - =fill-as-markdown.el= :: Fill comments and docstrings as
     markdown.
@@ -61,6 +60,11 @@ for mode-specific commands, bound with =(map! ... :prefix "SPC")=.
   =cmd!= for interactive lambdas.
 - Prefer built-in features over packages where they are as good (for
   example =display-fill-column-indicator-mode=, =treesit=).
+- Change other packages' behaviour with settings, advice
+  or =transient-suffix-put=, and put the change next to the
+  related config. Say in a comment what it changes and why. Only
+  copy a function when there is no other way
+  (like =ok-clojure-unwind=).
 - Every file must pass =check-parens= and stay within 80 columns.
 
 * Gotchas found so far

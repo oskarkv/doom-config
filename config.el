@@ -22,8 +22,6 @@
 (require 's)
 ;; Small generic helpers (`str`, `ok-bol`, ...).
 (require 'utils)
-;; Redefinitions of functions in other packages.
-(require 'patches)
 ;; Structural editing of s-expressions with evil (bound in prog-mode).
 (require 'esexp)
 ;; Fill comments and docstrings as markdown.
@@ -63,11 +61,6 @@
 (defface rainbow-delimiters-depth-10-face '((t (:foreground "#CC00EE"))) "")
 (defface rainbow-delimiters-depth-11-face '((t (:foreground "#9933FF"))) "")
 (setq rainbow-delimiters-max-face-count 11)
-
-;; Faces used by my Clojure font-lock rules in `lisp/patches.el`.
-(defface clojure-quote-face '((t (:foreground "#ff0088"))) "")
-(defface clojure-number-face '((t (:foreground "#d419ff"))) "")
-(defface clojure-dollar-face '((t (:foreground "#EFBF04"))) "")
 
 ;; :inherit default means the face inherits from the default face, and not some
 ;; other face. But that does not necessarily mean that it starts fresh, because
@@ -187,6 +180,54 @@
   (add-to-list 'treesit-language-source-alist
                '(wgsl "https://github.com/szebniok/tree-sitter-wgsl")))
 
+;; My indentation rules for WGSL, replacing wgsl-ts-mode's. The changes:
+;; - closing braces of structs and blocks line up with the line that
+;;   opened them, and block bodies are indented from that line;
+;; - added rules for parameter lists, return types and struct fields.
+(after! wgsl-ts-mode
+  (setq wgsl-ts-mode--indent-rules
+        `((wgsl
+           ((parent-is "source_file") column-0 0)
+           ((node-is ")") parent-bol 0)
+           ((node-is "]") parent-bol 0)
+           ((and (node-is "}") (parent-is "struct_declaration"))
+            grand-parent 0)
+           ((and (node-is "}") (parent-is "compound_statement"))
+            grand-parent 0)
+           ((and (parent-is "comment") c-ts-common-looking-at-star)
+            c-ts-common-comment-start-after-first-star -1)
+           ((parent-is "comment") prev-adaptive-prefix 0)
+           ((parent-is "arguments") parent-bol wgsl-ts-mode-indent-offset)
+           ((parent-is "assignment_statement")
+            parent-bol wgsl-ts-mode-indent-offset)
+           ((parent-is "array_expression")
+            parent-bol wgsl-ts-mode-indent-offset)
+           ((parent-is "binary_expression")
+            parent-bol wgsl-ts-mode-indent-offset)
+           ((parent-is "compound_statement")
+            grand-parent wgsl-ts-mode-indent-offset)
+           ((parent-is "declaration_list")
+            parent-bol wgsl-ts-mode-indent-offset)
+           ((parent-is "enum_variant_list")
+            parent-bol wgsl-ts-mode-indent-offset)
+           ((parent-is "field_declaration_list")
+            parent-bol wgsl-ts-mode-indent-offset)
+           ((parent-is "field_expression")
+            parent-bol wgsl-ts-mode-indent-offset)
+           ((parent-is "field_initializer_list")
+            parent-bol wgsl-ts-mode-indent-offset)
+           ((parent-is "let_declaration")
+            parent-bol wgsl-ts-mode-indent-offset)
+           ((parent-is "var_declaration")
+            parent-bol wgsl-ts-mode-indent-offset)
+           ((parent-is "parameters") parent-bol wgsl-ts-mode-indent-offset)
+           ((parent-is "parameter_list") parent 0)
+           ((node-is "function_return_type_declaration") parent-bol 2)
+           ((parent-is "struct_pattern")
+            parent-bol wgsl-ts-mode-indent-offset)
+           ((parent-is "struct_declaration")
+            parent-bol wgsl-ts-mode-indent-offset)))))
+
 ;;@@ Comment headings
 
 ;; Headings in code are comments with a marker right after the comment
@@ -248,6 +289,15 @@ Repeat it for deeper levels. Must be a single character.")
   (interactive "p")
   (other-window count))
 
+(defun ok-kill-current-buffer ()
+  "Kill the current buffer, but keep the window.
+For a buffer opened with emacsclient, finish editing it instead (like
+C-x #), so that emacsclient returns."
+  (interactive)
+  (if (bound-and-true-p server-buffer-clients)
+      (server-edit)
+    (kill-current-buffer)))
+
 (defun ok-list-buffers ()
   "Show the buffer list in another window and select it."
   (interactive)
@@ -272,6 +322,27 @@ Repeat it for deeper levels. Must be a single character.")
       :n "%" 'Buffer-menu-toggle-read-only
       :n "o" 'Buffer-menu-other-window
       :n "f" 'Buffer-menu-switch-other-window)
+
+;;@ Projects
+
+;; A project can list extra files for projectile to find (e.g. files that
+;; git ignores) in `.find-files`, one path per line, relative to the
+;; project root.
+(defun ok-projectile-add-find-files-a (fn directory)
+  "Call FN with DIRECTORY, and add the files in DIRECTORY/.find-files."
+  (let ((files (funcall fn directory))
+        (list-file (expand-file-name ".find-files" directory)))
+    (if (file-readable-p list-file)
+        (delete-dups (nconc files (file-to-lines list-file)))
+      files)))
+
+(after! projectile
+  ;; Use the file list from git (or other tools) as is. Doom's default,
+  ;; `hybrid', also applies projectile's own ignore settings, which is
+  ;; slower.
+  (setq projectile-indexing-method 'alien)
+  (advice-add 'projectile-dir-files-alien :around
+              #'ok-projectile-add-find-files-a))
 
 ;;@ Evil
 
@@ -483,7 +554,7 @@ Then unbind TAB in KEYMAP."
       :n "Å" 'newline-and-indent
       :n "Ñ" 'newline-and-indent
       :n "§" (cmd! (evil-ex-nohighlight) (evil-force-normal-state))
-      :n "zx" 'evil-delete-buffer
+      :n "zx" 'ok-kill-current-buffer
       :n "C-x" 'evil-numbers/inc-at-pt
       :n "C-z" 'evil-numbers/dec-at-pt
       :n "M-t" 'ok-run-q-macro

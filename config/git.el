@@ -70,6 +70,20 @@ whatever FROM is bound to in that keymap, or unbound if FROM is nil."
                           ("u" nil)
                           ("U" nil))))
 
+;; The same keys in the magit-dispatch menu (M-h in magit). evil-collection
+;; changes many of that menu's keys (e.g. x for Discard); undo that, so
+;; the menu uses magit's own keys, except for these. Reset moves from X to
+;; R first, to make room for Unstage all.
+(defun ok-magit-dispatch-keys-a (&rest _)
+  "Use magit's keys in `magit-dispatch', but x/X for unstaging."
+  (evil-collection-magit-revert-popups)
+  (transient-suffix-put 'magit-dispatch 'magit-reset :key "R")
+  (transient-suffix-put 'magit-dispatch 'magit-unstage :key "x")
+  (transient-suffix-put 'magit-dispatch 'magit-unstage-all :key "X"))
+
+(advice-add 'evil-collection-magit-adjust-popups :after
+            #'ok-magit-dispatch-keys-a)
+
 (map! :after magit
       :map magit-blob-mode-map
       "n" nil

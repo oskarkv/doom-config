@@ -16,9 +16,8 @@
 (package! bnf-mode
   :recipe (:host github :repo "sergeyklay/bnf-mode"))
 
-;; Major mode for WGSL shaders. The package name doesn't match the repo,
-;; but changing it would re-clone the repo and lose my local fix (see
-;; `lisp/patches.el`).
+;; Major mode for WGSL shaders (from the wgsl-ts-mode repo, despite the
+;; package name). My indentation rules for it are in config.el.
 (package! wgsl-mode
   :recipe (:host github :repo "acowley/wgsl-ts-mode"))
 
