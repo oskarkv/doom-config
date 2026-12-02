@@ -69,6 +69,10 @@
 (defface clojure-number-face '((t (:foreground "#d419ff"))) "")
 (defface clojure-dollar-face '((t (:foreground "#EFBF04"))) "")
 
+;; :inherit default means the face inherits from the default face, and not some
+;; other face. But that does not necessarily mean that it starts fresh, because
+;; attributes may be defined for the same face in multiplace places, and they
+;; stack.
 (custom-set-faces!
   '(clojure-keyword-face :foreground "#89f")
   '(font-lock-function-name-face :foreground "#b6ef3e")
