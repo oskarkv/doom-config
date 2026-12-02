@@ -76,6 +76,8 @@
   '(font-lock-comment-face :foreground "#777777")
   '(font-lock-doc-face :foreground "#8888aa")
   '(fill-column-indicator :foreground "#602020" :background unspecified)
+  '(outline-1 :foreground "#33dd33" :weight bold)
+  '(outline-2 :foreground "#00FFFF" :weight bold)
   '(org-level-1 :inherit default :foreground "#33dd33")
   '(org-level-2 :inherit default :foreground "#FFb030")
   '(org-level-3 :inherit default :foreground "#FF44FF")
@@ -210,6 +212,8 @@ Repeat it for deeper levels. Must be a single character.")
                 (concat "\\(?:" (regexp-quote (string-trim comment-start))
                         "\\)+\\(" (regexp-quote ok-heading-marker) "+\\) ")
                 outline-level #'ok-heading-level
+                ;; Comment headings override their comment look, use outline-N
+                ;; instead.
                 outline-minor-mode-highlight 'override)
     (outline-minor-mode +1)))
 
