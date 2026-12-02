@@ -196,6 +196,14 @@ PROMPT is a format string, with %s for the current branch."
 ;; Commit messages, rebase todo lists etc. start in insert state.
 (add-hook 'with-editor-mode-hook #'evil-insert-state)
 
+;; Go through earlier commit messages (including ones from canceled commits
+;; and from commits undone with reset). Magit has these on M-p/M-n, but I
+;; use those for switching buffers.
+(map! :after git-commit
+      :map git-commit-mode-map
+      :nie "C-<up>" 'git-commit-prev-message
+      :nie "C-<down>" 'git-commit-next-message)
+
 ;;@ smerge (resolving merge conflicts)
 
 (defvar ok-smerge-map (make-sparse-keymap)
