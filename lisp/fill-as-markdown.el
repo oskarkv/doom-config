@@ -2,21 +2,34 @@
 (require 'utils)
 (require 'org)
 
-(defun ok-narrow-to-comment ()
-  "Narrow the buffer to the current multi-line comment block."
-  (interactive)
+(defun ok-heading-line-p ()
+  "Return non-nil if the current line is an outline heading.
+Only when `outline-minor-mode' is on, e.g. `;;@ Heading` comments."
+  (and (bound-and-true-p outline-minor-mode)
+       (save-excursion
+         (forward-line 0)
+         (looking-at-p outline-regexp))))
+
+(defun ok-comment-line-p ()
+  "Return non-nil if the current line is a comment, but not a heading."
   (save-excursion
-    (let (start end)
-      (goto-char (ok-bol))
-      (while (looking-at "\s*;")
-        (forward-line -1))
-      (forward-line 1)
-      (setq start (point))
-      (while (looking-at "\s*;")
-        (forward-line 1))
-      (backward-char)
-      (setq end (point))
-      (narrow-to-region start end))))
+    (forward-line 0)
+    (and (looking-at-p "[ \t]*;")
+         (not (ok-heading-line-p)))))
+
+(defun ok-narrow-to-comment ()
+  "Narrow the buffer to the block of comment lines around point.
+Headings end the block, so they are never filled into a paragraph."
+  (interactive)
+  (let ((start (pos-bol))
+        (end (pos-eol)))
+    (save-excursion
+      (while (and (= 0 (forward-line -1)) (ok-comment-line-p))
+        (setq start (point))))
+    (save-excursion
+      (while (and (= 0 (forward-line 1)) (ok-comment-line-p))
+        (setq end (pos-eol))))
+    (narrow-to-region start end)))
 
 (defun ok-narrow-to-docstring ()
   (interactive)

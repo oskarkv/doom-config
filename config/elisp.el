@@ -1,0 +1,30 @@
+;;; config/elisp.el -*- lexical-binding: t; -*-
+
+;; Emacs Lisp: evaluation and documentation commands under SPC.
+
+(defun ok-eval-region (beg end)
+  "Evaluate the region from BEG to END and say so.
+Plain `eval-region' is silent, so it's hard to tell that it did anything."
+  (interactive "r")
+  (eval-region beg end)
+  (message "Evaluated region"))
+
+(defun ok-eval-form ()
+  "Evaluate the innermost form around point."
+  (interactive)
+  (apply #'ok-eval-region (esexp-true-form-positions)))
+
+(map! :map (emacs-lisp-mode-map lisp-interaction-mode-map)
+      :prefix "SPC"
+      :n "dd" 'describe-symbol
+      :n "dv" 'describe-variable
+      :n "df" 'describe-function
+      :n "sw" 'evil-goto-definition
+      :n "et" 'eval-defun
+      ;; With a prefix arg, `eval-defun' instruments the defun for edebug.
+      :n "ed" (cmd! (eval-defun t))
+      :n "eb" 'eval-buffer
+      :n "ef" 'ok-eval-form
+      :n "es" 'eval-last-sexp
+      :v "et" 'ok-eval-region
+      :n "m" 'macrostep-expand)

@@ -66,7 +66,8 @@
 (defalias 'some-> '-some->)
 (defalias 'some->> '-some->>)
 
-(defmacro case (expr &rest cases)
+(defmacro ok-case (expr &rest cases)
+  "Like `cl-case`, but compares with `equal`."
   (with-gensyms (result)
     `(let ((,result ,expr))
        (cond ,@(mapcar (-lambda ((a b))
@@ -121,16 +122,6 @@
   (with-temp-buffer
     (insert-file-contents file)
     (split-string (buffer-string) "\n" t)))
-
-(defmacro cmd (&rest body)
-  "Wraps BODY in an interactive lambda."
-  (declare (indent defun))
-  `(lambda () (interactive) ,@body))
-
-(defmacro fn (&rest body)
-  "Wraps BODY in a lambda."
-  (declare (indent defun))
-  `(lambda (&rest args) ,@body))
 
 (defmacro update-place (place fn &rest args)
   `(setf ,place (funcall ,fn ,place ,@args)))
@@ -198,15 +189,6 @@ non-nil, the clause is a match, and the result-expr is returned."
            (0.499 "◑")
            (0.249 "◔")
            (0 "")))))
-
-;; (HAVE NOT TESTED YET (the intern-soft part))
-(defmacro ok-emacs-mode-in-mode (mode-var)
-  "Given a mode name, make Emacs start that mode in Emacs mode instead of Evil
-mode."
-  `(add-hook (intern-soft (concat (symbol-name ,mode-var) "-hook"))
-    (cmd (if ,mode-var
-             (evil-emacs-state)
-           (evil-exit-emacs-state)))))
 
 (defun ok-symbol (&rest args)
   (intern (apply #'concat (mapcar #'str args))))
@@ -290,53 +272,6 @@ is non-nil, then also \r and \n are considered whitespace."
   (declare (side-effect-free t))
   (concat (upcase (substring s 0 1)) (substring s 1)))
 
-(defun ok-testt ()
-  (interactive)
-  (save-excursion
-    (evil-visual-select (point-min) (point-max))
-    (org-fill-paragraph nil t)))
-
-(defun ok-org-fill-region (start end)
-  (save-restriction
-    (narrow-to-region start end)
-    (goto-char (point-min))
-    (while (not (eobp))
-      (ignore-errors (org-fill-paragraph nil))
-      (org-forward-paragraph))))
-
-(defun ok-org-fill-buffer-excluding-code-blocks ()
-  "Fill the buffer, excluding code blocks."
-  (interactive)
-  (save-excursion
-    (goto-char (point-min))
-    (let ((start (point)))
-      (while (re-search-forward "^#\\+BEGIN_SRC" nil t)
-        (let ((end (line-beginning-position)))
-          (ok-org-fill-region start end))
-        (when (re-search-forward "^#\\+END_SRC" nil t)
-          (setq start (line-beginning-position 2))))
-      ;; Fill the final region after the last code block
-      (ok-org-fill-region start (point-max)))))
-
-;; (defun ok-org-fill-buffer-excluding-code-blocks ()
-;;   "Fill the buffer, excluding code blocks."
-;;   (interactive)
-;;   (save-excursion
-;;     (goto-char (point-min))
-;;     (let (start end)
-;;       (setq start (point))
-;;       (while (re-search-forward "#\\+BEGIN_SRC" nil t)
-;;         (goto-char (ok-bol))
-;;         (setq end (1- (point)))
-;;         (evil-visual-select start end)
-;;         (org-fill-paragraph nil t)
-;;         (when (re-search-forward "#\\+END_SRC" nil t)
-;;           (setq start (1+ (point)))))
-;;       (evil-visual-select start (point-max))
-;;       (org-fill-paragraph nil t)
-;;       (evil-exit-visual-state)
-;;       )))
-
 (defun ok-current-line-indent ()
   (save-excursion
     (back-to-indentation)
@@ -349,80 +284,5 @@ is non-nil, then also \r and \n are considered whitespace."
     `(let ((,m major-mode))
        ,@body
        (funcall ,m))))
-
-(defun get-evil-selection ()
-  "Return the currently selected text in evil-mode.
-Returns nil if no text is selected."
-  (interactive)
-  (cond
-   ;; Check if we're in visual state and have an active region
-   ((and (bound-and-true-p evil-mode)
-         (eq evil-state 'visual)
-         (region-active-p))
-    (buffer-substring-no-properties (region-beginning) (region-end)))
-
-   ;; Fallback: check if there's just an active region (works in normal Emacs too)
-   ((region-active-p)
-    (buffer-substring-no-properties (region-beginning) (region-end)))
-
-   ;; No selection
-   (t nil)))
-
-(defun show-evil-selection ()
-  "Display the currently selected text in the minibuffer."
-  (interactive)
-  (let ((selection (get-evil-selection)))
-    (if selection
-        (message "Selected: %s" selection)
-      (message "No text selected"))))
-
-(defun get-and-copy-evil-selection ()
-  "Get the current evil selection and copy it to the kill ring.
-Returns the selected text or nil if nothing is selected."
-  (interactive)
-  (let ((selection (get-evil-selection)))
-    (when selection
-      (kill-new selection)
-      (message "Copied: %s" selection))
-    selection))
-
-(defun translate-selection-to-spanish ()
-  "Translate the currently selected text to Spanish using your Python script."
-  (interactive)
-  (let ((selection (get-evil-selection)))
-    (if selection
-        (shell-command-to-string (concat "/home/oskar/.pyenv/shims/python /home/oskar/code/crosstalk/word_into_spanish.py " (shell-quote-argument selection)))
-      (message "No text selected to translate"))))
-
-(defun translate-to-spanish ()
-  "Prompt for text to translate to Spanish using your Python script."
-  (interactive)
-  (let* ((default-text (get-evil-selection))
-         (text-to-translate (read-string
-                            "Text to translate: "
-                            default-text)))
-    (if (and text-to-translate (not (string-empty-p text-to-translate)))
-        (let ((output (shell-command-to-string
-                      (concat "/home/oskar/.pyenv/shims/python /home/oskar/code/crosstalk/word_into_spanish.py "
-                              (shell-quote-argument text-to-translate)))))
-          (message "Translation: %s" (string-trim output)))
-      (message "No text provided to translate"))))
-
-(defun translate-to-spanish-prompt-only ()
-  "Prompt for text to translate to Spanish (no default from selection)."
-  (interactive)
-  (let ((text-to-translate (read-string "Text to translate: ")))
-    (if (and text-to-translate (not (string-empty-p text-to-translate)))
-        (let ((output
-               (start-process "translate-process"
-                              nil
-                              "/home/oskar/.pyenv/shims/python"
-                              "/home/oskar/code/crosstalk/word_into_spanish.py"
-                              text-to-translate)
-               ;; (shell-command-to-string
-               ;;  (concat "/home/oskar/.pyenv/shims/python /home/oskar/code/crosstalk/word_into_spanish.py "
-               ;;          (shell-quote-argument text-to-translate)))
-               )))
-      (message "No text provided to translate"))))
 
 (provide 'utils)

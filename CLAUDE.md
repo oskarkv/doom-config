@@ -1,0 +1,91 @@
+#+title: Doom Emacs config
+
+This file is in org-mode syntax, like all my CLAUDE.md files.
+
+* What this is
+
+My Doom Emacs config ($DOOMDIR). Doom itself is in =~/.config/emacs=.
+I mostly write Clojure, some Elisp and a little Python.
+
+* Layout
+
+- =init.el= :: Doom modules. Keep the language modules even if they
+  look unused; they let me read files in those languages.
+- =packages.el= :: Extra packages. After changing it, =doom sync= and
+  a restart are needed.
+- =config.el= :: General settings and global keybindings, grouped
+  under headings (see [[*Conventions]]). Loads the files in =config/=
+  at the end. Global keys stay here; there is no separate keys file.
+- =config/= :: One file per language or tool (=clojure.el=,
+  =elisp.el=, =python.el=, =org.el=, =git.el=), each with its own
+  settings and keybindings.
+- =lisp/= :: My own libraries, on the load path:
+  - =utils.el= :: Small generic helpers (=ok-bol=, =ok-case=, =str=,
+    ...).
+  - =patches.el= :: Redefinitions of functions in other packages.
+  - =esexp.el= :: Structural editing of s-expressions with evil.
+  - =fill-as-markdown.el= :: Fill comments and docstrings as
+    markdown.
+  - =tsexp.el= :: Like esexp, but with tree-sitter. Not loaded at
+    the moment.
+- =custom.el= :: Written by Customize; don't edit by hand.
+
+* Keyboard layout
+
+I use Colemak, and move with n/e/u/i instead of h/j/k/l. Many
+bindings look wrong unless you know this:
+
+- =n= left, =e= down, =u= up, =i= right
+- =l= insert (instead of =i=), and =l= for inner text objects
+- =k= undo, =h= / =H= next/previous search match, =j= end of word
+
+Modifier variants follow the same pattern, e.g. =C-u= / =C-e= move
+up/down in many modes.
+
+=,= is Doom's leader and =, m= its localleader. =SPC= is my own prefix
+for mode-specific commands, bound with =(map! ... :prefix "SPC")=.
+
+=C-i= is distinct from TAB; see =ok-move-TAB-to-tab= in =config.el=.
+
+* Conventions
+
+- Headings in code are comments with =@= right after the comment
+  characters: =;;@ Heading=, =;;@@ Subheading=. They fold with
+  outline-minor-mode and are highlighted. Comments starting with =;;;=
+  or =;;;;= are ordinary comments, not headings (except the first
+  line of a file, =;;; file.el -*- lexical-binding: t; -*-=). The
+  marker is set in =ok-heading-marker= in =config.el=.
+- Prefix my own functions, variables and commands with =ok-=. Hook
+  functions end in =-h=.
+- Use Doom's macros: =map!=, =after!=, =add-hook!=, =setq-hook!=,
+  =cmd!= for interactive lambdas.
+- Prefer built-in features over packages where they are as good (for
+  example =display-fill-column-indicator-mode=, =treesit=).
+- Every file must pass =check-parens= and stay within 80 columns.
+
+* Gotchas found so far
+
+- Doom remaps =other-window= to =ace-window=, so binding a key to
+  =other-window= gives ace-window. Use =ok-other-window=.
+- evil-collection binds keys in =git-rebase-mode-map= after git-rebase
+  loads, so my bindings there are set from the mode hook.
+- Magit's section keymaps are text properties and beat evil's maps.
+  =ok-rebind-in-keymaps= in =config/git.el= changes keys in all of
+  them.
+- =general-override-mode-map= with evil states works like an intercept
+  map; it's used for keys that must work in every mode (=M-f=, =M-p=).
+
+* Testing changes
+
+Don't touch my running Emacs. Start a separate daemon, query it, and
+kill it afterwards:
+
+#+begin_src sh
+emacs --daemon=cfgtest
+emacsclient -s cfgtest --eval '(key-binding (kbd "M-p"))'
+emacsclient -s cfgtest --eval '(kill-emacs)'
+#+end_src
+
+To check a mode's bindings, open a buffer in that mode with
+=with-temp-buffer= or =find-file-noselect=, then use =key-binding= or
+=lookup-key= with the evil state set.

@@ -1,0 +1,174 @@
+;;; config/git.el -*- lexical-binding: t; -*-
+
+;; Git: magit, git-rebase and smerge.
+
+;;@ Magit
+
+(after! magit
+  ;; Don't highlight word-level changes within hunks.
+  (setq magit-diff-refine-hunk nil
+        ;; Show magit buffers in other windows, like magit does by default
+        ;; (Doom changes this).
+        magit-display-buffer-function #'magit-display-buffer-traditional))
+
+(defun ok-magit-diff-master ()
+  "Diff the working tree with master."
+  (interactive)
+  (apply #'magit-diff-range "master" (magit-diff-arguments)))
+
+(defun ok-magit-diff-dev ()
+  "Diff the working tree with dev."
+  (interactive)
+  (apply #'magit-diff-range "dev" (magit-diff-arguments)))
+
+;; Add the two commands above to the diff menu (d in magit), after
+;; "Show stash".
+(after! magit-diff
+  (transient-append-suffix 'magit-diff "t"
+    '("m" "Diff with master" ok-magit-diff-master))
+  (transient-append-suffix 'magit-diff "m"
+    '("v" "Diff with dev" ok-magit-diff-dev)))
+
+(defun ok-magit-copy-current-branch ()
+  "Show the current branch in the echo area and add it to the kill ring."
+  (interactive)
+  (if-let* ((branch (magit-get-current-branch)))
+      (progn (kill-new branch)
+             (message "%s" branch))
+    (user-error "There is no current branch")))
+
+(map! :leader
+      :desc "Copy current branch" "g M-y" 'ok-magit-copy-current-branch)
+
+;;@@ Keybindings
+
+(defun ok-rebind-in-keymaps (prefix suffix bindings)
+  "Change BINDINGS in all keymap variables named PREFIX...SUFFIX.
+BINDINGS is a list of (TO FROM) pairs, applied in order. TO is bound to
+whatever FROM is bound to in that keymap, or unbound if FROM is nil."
+  (mapatoms
+   (lambda (sym)
+     (let ((name (symbol-name sym)))
+       (when (and (boundp sym)
+                  (string-prefix-p prefix name)
+                  (string-suffix-p suffix name)
+                  (keymapp (symbol-value sym)))
+         (let ((map (symbol-value sym)))
+           (pcase-dolist (`(,to ,from) bindings)
+             (define-key map (kbd to)
+                         (and from (lookup-key map (kbd from)))))))))))
+
+;; Magit binds keys in many maps, including the section maps that are
+;; active on parts of the buffer (and take precedence over evil). Move
+;; unstage from u/U to x/X everywhere (u is "up" for me), and free g/G.
+(after! magit
+  (ok-rebind-in-keymaps "magit" "-map"
+                        '(("x" "u")
+                          ("X" "U")
+                          ("g" nil)
+                          ("G" nil)
+                          ("u" nil)
+                          ("U" nil))))
+
+(map! :after magit
+      :map magit-blob-mode-map
+      "n" nil
+      :map magit-log-mode-map
+      "u" 'previous-line
+      "C-u" (cmd! (previous-line 10))
+      "C-e" (cmd! (next-line 10))
+      :map magit-blame-mode-map
+      :n "<return>" 'magit-show-commit
+      :map (magit-mode-map magit-log-select-mode-map magit-log-mode-map)
+      "," doom-leader-map
+      "å" 'evil-window-next
+      "ä" 'ok-other-window
+      :n "u" 'previous-line
+      :n "e" 'next-line
+      :v "u" 'evil-previous-visual-line
+      :v "e" 'evil-next-visual-line
+      :map (magit-status-mode-map magit-mode-map)
+      "<tab>" 'magit-section-toggle
+      "§" 'keyboard-quit
+      "<f2>" 'magit-refresh-all
+      "gg" 'evil-goto-first-line
+      "G" 'evil-goto-line
+      ":" 'evil-ex
+      "/" 'evil-ex-search-forward
+      "?" 'evil-ex-search-backward
+      "M-h" 'magit-dispatch
+      "h" 'evil-ex-search-next
+      "H" 'evil-ex-search-previous
+      "e" 'next-line
+      "u" 'previous-line
+      :n "i" 'evil-forward-char
+      :n "n" 'evil-backward-char
+      ;; Moving by section
+      "C-u" 'magit-section-backward
+      :nv "C-u" 'magit-section-backward
+      "C-e" 'magit-section-forward
+      "C-n" 'magit-section-backward-sibling
+      "C-i" 'magit-section-forward-sibling
+      ;; Moving by line
+      "M-u" 'magit-previous-line
+      "M-e" 'magit-next-line
+      "M-C-u" 'ok-move-up-15-lines
+      "M-C-e" 'ok-move-down-15-lines
+      "C-q" 'set-mark-command
+      "C-r" 'magit-reset
+      "x" 'magit-unstage
+      "X" 'magit-unstage-all
+      :nv "x" 'magit-unstage
+      :nv "X" 'magit-unstage-all
+      :nv "C-d" 'magit-delete-thing
+      :n "gz" 'magit-jump-to-stashes
+      :n "z" 'magit-stash)
+
+;;@@ git-rebase (the interactive rebase todo list)
+
+;; evil-collection binds its own keys in `git-rebase-mode-map' after
+;; git-rebase loads, overriding some of these (u, e). Binding them from
+;; the mode hook makes sure mine win.
+(defun ok-git-rebase-keys-h ()
+  "Set my keybindings in `git-rebase-mode-map'."
+  (map! :map git-rebase-mode-map
+        "," doom-leader-map
+        "å" 'evil-window-next
+        "ä" 'ok-other-window
+        "M-u" 'git-rebase-move-line-up
+        "M-e" 'git-rebase-move-line-down
+        "a" 'git-rebase-edit
+        "d" 'git-rebase-kill-line
+        "p" 'git-rebase-pick
+        "q" 'with-editor-cancel
+        :n "u" 'previous-line
+        :n "e" 'next-line
+        :n "t" 'git-rebase-edit
+        :n "k" 'git-rebase-undo
+        :n "M-u" 'git-rebase-move-line-up
+        :n "M-e" 'git-rebase-move-line-down
+        :v "u" 'evil-previous-visual-line
+        :v "e" 'evil-next-visual-line))
+
+(add-hook 'git-rebase-mode-hook #'ok-git-rebase-keys-h)
+
+;; Commit messages, rebase todo lists etc. start in insert state.
+(add-hook 'with-editor-mode-hook #'evil-insert-state)
+
+;;@ smerge (resolving merge conflicts)
+
+(defvar ok-smerge-map (make-sparse-keymap)
+  "Commands for resolving merge conflicts. Bound to SPC u.")
+
+(map! :map ok-smerge-map
+      "u" 'smerge-keep-upper
+      "e" 'smerge-keep-lower
+      "a" 'smerge-keep-all
+      "n" 'smerge-next
+      "p" 'smerge-prev
+      "d" 'smerge-ediff
+      "r" 'smerge-refine)
+
+(map! :map (prog-mode-map cider-repl-mode-map)
+      :prefix "SPC"
+      :n "u" ok-smerge-map)

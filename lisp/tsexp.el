@@ -235,7 +235,7 @@ tsexp-get-node-or-child on the result."
    (tsexp-parent-container (tsexp-atom-at-point) 0) 1))
 
 (defmacro tsexp-def-transpose-cmd (name dir)
-  (let ((levels (case name
+  (let ((levels (ok-case name
                   ('atom 0)
                   ('container 1)
                   ('ccontainer 2)))
@@ -266,7 +266,7 @@ tsexp-get-node-or-child on the result."
 
 (defun tsexp-wrap-text (bounds what place)
   (-let* ((open what)
-          (close (case open
+          (close (ok-case open
                        ("\"" "\"")
                        ("(" ")")
                        ("[" "]")
@@ -281,10 +281,10 @@ tsexp-get-node-or-child on the result."
     (evil-insert-state)))
 
 (defmacro tsexp-def-wrap-cmd (level opening place)
-  (let ((to-wrap (case level
+  (let ((to-wrap (ok-case level
                        (0 'element)
                        (1 'form)))
-        (in-what (case opening
+        (in-what (ok-case opening
                        ("\"" 'string)
                        ("(" 'parens)
                        ("[" 'brackets)
