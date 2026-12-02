@@ -21,11 +21,6 @@
 (package! wgsl-mode
   :recipe (:host github :repo "acowley/wgsl-ts-mode"))
 
-;; The old (pre-Emacs 29) tree-sitter bindings, used by `lisp/tsexp.el`.
-;; Remove these once tsexp is ported to the built-in `treesit`.
-(package! tree-sitter)
-(package! tree-sitter-langs)
-
 ;; Centre text in the window (used in text-mode).
 (package! olivetti)
 

@@ -18,9 +18,7 @@
 ;; My own libraries live in `lisp/`.
 (add-load-path! "lisp")
 
-(require 'dash)
-(require 's)
-;; Small generic helpers (`str`, `ok-bol`, ...).
+;; Small helpers shared by my config and libraries (comment blocks etc.).
 (require 'utils)
 ;; Structural editing of s-expressions with evil (bound in prog-mode).
 (require 'esexp)
@@ -302,7 +300,7 @@ C-x #), so that emacsclient returns."
   "Show the buffer list in another window and select it."
   (interactive)
   (list-buffers)
-  (ok-switch-to-window "*Buffer List*"))
+  (select-window (get-buffer-window "*Buffer List*")))
 
 ;; These have to be bound after evil-collection has set up its own
 ;; bindings for `Buffer-menu-mode-map`.

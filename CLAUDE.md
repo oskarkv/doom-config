@@ -20,13 +20,12 @@ I mostly write Clojure, some Elisp and a little Python.
   =elisp.el=, =python.el=, =org.el=, =git.el=), each with its own
   settings and keybindings.
 - =lisp/= :: My own libraries, on the load path:
-  - =utils.el= :: Small generic helpers (=ok-bol=, =ok-case=, =str=,
-    ...).
-  - =esexp.el= :: Structural editing of s-expressions with evil.
+  - =utils.el= :: Helpers shared by the config and libraries
+    (comment blocks, =file-to-lines=). Only add what is used.
+  - =esexp.el= :: Evil text objects and commands for
+    s-expressions, built on =syntax-ppss=.
   - =fill-as-markdown.el= :: Fill comments and docstrings as
-    markdown.
-  - =tsexp.el= :: Like esexp, but with tree-sitter. Not loaded at
-    the moment.
+    markdown, in any language (=SPC f= in code).
 - =custom.el= :: Written by Customize; don't edit by hand.
 
 * Keyboard layout

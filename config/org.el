@@ -62,11 +62,34 @@
 (after! org (ok-move-TAB-to-tab org-mode-map))
 (after! evil-org (ok-move-TAB-to-tab evil-org-mode-map))
 
-;; When inserting a link, default the description to the "name" part of
-;; the URL, e.g. "example" for "https://www.example.com/foo".
-(defun ok-make-link-description (link _desc)
-  "Return the second-to-last part of LINK split on / : and dots."
-  (seq-elt (seq-reverse (s-split "[/:.]" link)) 1))
+;; When inserting a link, suggest a description: the site's name for web
+;; links, and the file's name for file links.
+
+(defun ok-site-name (host)
+  "Return the name part of HOST, e.g. \"example\" for www.example.com.
+For hosts like bbc.co.uk, skip the second-level domain (\"co\")."
+  (let ((labels (reverse (split-string host "\\." t))))
+    (if (and (nth 2 labels)
+             (= (length (nth 0 labels)) 2)
+             (member (nth 1 labels) '("co" "com" "org" "net" "ac" "gov" "edu")))
+        (nth 2 labels)
+      (or (nth 1 labels) (nth 0 labels)))))
+
+(defun ok-make-link-description (link desc)
+  "Return a description for LINK, or DESC if there already is one.
+DESC is org's own suggestion, e.g. the selected text. For web links,
+return the site's name, e.g. \"example\" for https://www.example.com/foo,
+and for file links the file's name."
+  (require 'url-parse)
+  (cond ((and desc (not (string-empty-p desc))) desc)
+        ((string-match-p "\\`https?://" link)
+         (when-let* ((host (url-host (url-generic-parse-url link))))
+           (ok-site-name host)))
+        ;; file:~/notes/todo.org::*Heading, or just a path
+        ((or (string-prefix-p "file:" link)
+             (not (string-match-p "\\`[a-z]+:" link)))
+         (file-name-nondirectory
+          (car (split-string (string-remove-prefix "file:" link) "::"))))))
 
 (setq org-link-make-description-function #'ok-make-link-description)
 
