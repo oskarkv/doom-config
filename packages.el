@@ -21,6 +21,11 @@
 (package! wgsl-mode
   :recipe (:host github :repo "acowley/wgsl-ts-mode"))
 
+;; reformatter (a dependency of nix-mode) renamed its default branch from
+;; master to main, but its recipe doesn't say which branch to use, so
+;; straight assumes master and updating it fails.
+(package! reformatter :recipe (:branch "main"))
+
 ;; Centre text in the window (used in text-mode).
 (package! olivetti)
 
