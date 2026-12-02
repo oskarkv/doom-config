@@ -86,8 +86,17 @@ kill it afterwards:
 #+begin_src sh
 emacs --daemon=cfgtest
 emacsclient -s cfgtest --eval '(key-binding (kbd "M-p"))'
-emacsclient -s cfgtest --eval '(kill-emacs)'
+emacsclient -s cfgtest --eval '(let ((kill-emacs-hook nil)) (kill-emacs))'
 #+end_src
+
+Kill it without =kill-emacs-hook=, or it saves its recentf, savehist
+etc. over my real Emacs's.
+
+=test/run.sh= runs the ERT tests in =test/= (for =esexp.el= and
+=fill-as-markdown.el=) the same way. Run it after changing those
+libraries and after upgrades, and add tests for new behaviour. In a
+running Emacs, =M-x ok-run-tests= reloads the libraries and tests and
+runs them there (faster, but in that Emacs's current state).
 
 To check a mode's bindings, open a buffer in that mode with
 =with-temp-buffer= or =find-file-noselect=, then use =key-binding= or

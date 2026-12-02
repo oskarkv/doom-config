@@ -712,6 +712,26 @@ Then unbind TAB in KEYMAP."
   :move-point nil
   (webpaste-paste-region beg end))
 
+;;@ Tests
+
+(defun ok-run-tests (&optional selector)
+  "Run the tests of my libraries (in `test/') in this Emacs.
+The libraries and test files are loaded again first, so the tests check
+the files as they are now. SELECTOR is a regexp for the test names;
+with a prefix argument, ask for it. `test/run.sh' runs the tests in a
+fresh Emacs instead."
+  (interactive
+   (list (if current-prefix-arg
+             (read-regexp "Run tests matching: " "^ok-")
+           "^ok-")))
+  (require 'ert)
+  (dolist (lib '("utils" "esexp" "fill-as-markdown"))
+    (load (expand-file-name (concat "lisp/" lib) doom-user-dir) nil t))
+  (dolist (file (directory-files (expand-file-name "test" doom-user-dir)
+                                 t "-test\\.el\\'"))
+    (load file nil t))
+  (ert (or selector "^ok-")))
+
 ;;@ Language and tool configs
 
 (load! "config/elisp")
