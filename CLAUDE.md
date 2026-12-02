@@ -78,6 +78,38 @@ for mode-specific commands, bound with =(map! ... :prefix "SPC")=.
 - =general-override-mode-map= with evil states works like an intercept
   map; it's used for keys that must work in every mode (=M-f=, =M-p=).
 
+* Check after upgrading Doom or packages
+
+These change other packages' behaviour and depend on code I don't
+control, so they can silently stop working (or become unnecessary)
+after =doom upgrade= or =doom sync -u=. Run the tests (see [[*Testing
+changes]]), and check these by hand:
+
+- =config/clojure.el=:
+  - =ok-clojure-unwind= :: a full copy of clojure-mode's
+    =clojure-unwind=, with support for my =->$= etc. Compare with the
+    new upstream version.
+  - =ok-cider-no-locals-in-def-a= :: advises CIDER's private
+    =cider--read-locals-from-arglist=. Check that it still exists,
+    and whether CIDER fixed =(def v (f x))= (=f= taken for a local).
+  - =ok-cider-docview-dedent-a= :: depends on the arguments of
+    =cider-docview-render-info= (BUFFER INFO ...).
+  - =ok-clojure-unwanted-font-lock-rule-p= :: recognizes two
+    clojure-mode font lock rules by their shape. If they change, the
+    removal silently stops (=let-foo= becomes a keyword again, =str/=
+    gets the type face).
+- =config/git.el=:
+  - =ok-magit-reset-read-commit= :: overrides
+    =magit-reset-read-branch-or-commit=.
+  - =ok-magit-dispatch-keys-a= :: runs after evil-collection's
+    =evil-collection-magit-adjust-popups=; check the keys in =M-h=.
+- =config.el=:
+  - =ok-projectile-add-find-files-a= :: advises
+    =projectile-dir-files-alien=.
+  - The WGSL indent rules :: use the grammar's node names.
+- =packages.el=: =reformatter= is pinned to its =main= branch. Remove
+  the override if its recipe gets a =:branch=.
+
 * Testing changes
 
 Don't touch my running Emacs. Start a separate daemon, query it, and
