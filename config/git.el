@@ -60,29 +60,50 @@ whatever FROM is bound to in that keymap, or unbound if FROM is nil."
 
 ;; Magit binds keys in many maps, including the section maps that are
 ;; active on parts of the buffer (and take precedence over evil). Move
-;; unstage from u/U to x/X everywhere (u is "up" for me), and free g/G.
+;; unstage from u/U to x/X everywhere (u is "up" for me), and renaming
+;; (files, branches, remotes) from R to O, and free g/G and R.
 (after! magit
   (ok-rebind-in-keymaps "magit" "-map"
                         '(("x" "u")
                           ("X" "U")
+                          ("O" "R")
                           ("g" nil)
                           ("G" nil)
                           ("u" nil)
-                          ("U" nil))))
+                          ("U" nil)
+                          ("R" nil))))
 
 ;; The same keys in the magit-dispatch menu (M-h in magit). evil-collection
-;; changes many of that menu's keys (e.g. x for Discard); undo that, so
-;; the menu uses magit's own keys, except for these. Reset moves from X to
-;; R first, to make room for Unstage all.
+;; changes the menu's keys to match its own keys in magit buffers (e.g. '
+;; for Submodule); then use my keys for these.
 (defun ok-magit-dispatch-keys-a (&rest _)
-  "Use magit's keys in `magit-dispatch', but x/X for unstaging."
-  (evil-collection-magit-revert-popups)
+  "Use my keys for some commands in `magit-dispatch'."
   (transient-suffix-put 'magit-dispatch 'magit-reset :key "R")
+  (transient-suffix-put 'magit-dispatch 'magit-discard :key "k")
   (transient-suffix-put 'magit-dispatch 'magit-unstage :key "x")
   (transient-suffix-put 'magit-dispatch 'magit-unstage-all :key "X"))
 
 (advice-add 'evil-collection-magit-adjust-popups :after
             #'ok-magit-dispatch-keys-a)
+
+;; All reset commands ask for a commit with this. By default it suggests
+;; the branch or commit at point, or else the current branch (a useless
+;; default when resetting). Add HEAD~1, to undo the last commit, and make
+;; it the default when there's nothing at point.
+(defun ok-magit-reset-read-commit (prompt)
+  "Read a commit to reset to, suggesting HEAD~1.
+PROMPT is a format string, with %s for the current branch."
+  (let ((at-point (or (magit-branch-at-point) (magit-commit-at-point))))
+    (magit-completing-read
+     (format prompt (or (magit-get-current-branch) "detached head"))
+     (delete-dups (delq nil (cons at-point
+                                  (cons "HEAD~1"
+                                        (magit-list-refnames nil t)))))
+     nil 'any nil 'magit-revision-history
+     (or at-point "HEAD~1"))))
+
+(advice-add 'magit-reset-read-branch-or-commit :override
+            #'ok-magit-reset-read-commit)
 
 (map! :after magit
       :map magit-blob-mode-map
@@ -129,12 +150,18 @@ whatever FROM is bound to in that keymap, or unbound if FROM is nil."
       "M-C-u" 'ok-move-up-15-lines
       "M-C-e" 'ok-move-down-15-lines
       "C-q" 'set-mark-command
-      "C-r" 'magit-reset
+      ;; Reset HEAD and index to a commit, without the menu. With C-u, also
+      ;; reset the working tree.
+      "C-r" 'magit-reset-quickly
       "x" 'magit-unstage
       "X" 'magit-unstage-all
       :nv "x" 'magit-unstage
       :nv "X" 'magit-unstage-all
+      ;; Discard (on files and hunks)
+      :nv "k" 'magit-delete-thing
       :nv "C-d" 'magit-delete-thing
+      :n "R" 'magit-reset
+      :n "O" 'magit-file-rename
       :n "gz" 'magit-jump-to-stashes
       :n "z" 'magit-stash)
 
