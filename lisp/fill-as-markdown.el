@@ -9,6 +9,8 @@
 ;; temporary markdown-mode buffer, fills it there, and puts the result
 ;; back. The buffer itself never changes major mode.
 
+(require 'utils)
+
 (declare-function markdown-cleanup-list-numbers "markdown-mode")
 
 (defvar-local ok-markdown-fill-column nil
@@ -62,56 +64,21 @@ Point and markers in unchanged parts of the text stay where they are."
 
 ;;@ Comments
 
-(defun ok--heading-line-p ()
-  "Return non-nil if the current line is an outline heading.
-Only when `outline-minor-mode' is on, e.g. `;;@ Heading` comments."
-  (and (bound-and-true-p outline-minor-mode)
-       (save-excursion
-         (forward-line 0)
-         (looking-at-p outline-regexp))))
-
-(defun ok--comment-line-prefix ()
-  "Return the comment prefix of the current line, or nil.
-The prefix is the indentation and the comment characters, e.g. `  ;;`,
-of a line that only contains a comment (and isn't a heading)."
-  (when-let* ((chars (and comment-start (string-trim comment-start)))
-              (_ (not (string-empty-p chars))))
-    (save-excursion
-      (forward-line 0)
-      (when (and (looking-at (concat "[ \t]*\\(?:" (regexp-quote chars)
-                                     "\\)+"))
-                 (not (ok--heading-line-p)))
-        (let ((prefix (match-string-no-properties 0)))
-          ;; Make sure the characters really start a comment (and aren't
-          ;; e.g. in a string).
-          (when (nth 4 (syntax-ppss (match-end 0)))
-            prefix))))))
-
-(defun ok--fill-comment (prefix)
-  "Fill the block of comment lines with PREFIX around point."
-  (let ((beg (pos-bol))
-        (end (pos-eol)))
-    (save-excursion
-      (while (and (= 0 (forward-line -1))
-                  (equal (ok--comment-line-prefix) prefix))
-        (setq beg (point))))
-    (save-excursion
-      (while (and (= 0 (forward-line 1))
-                  (equal (ok--comment-line-prefix) prefix))
-        (setq end (pos-eol))))
-    (let* ((text (replace-regexp-in-string
-                  (concat "^" (regexp-quote prefix) " ?") ""
-                  (buffer-substring-no-properties beg end)))
-           (width (- (ok--fill-column) (string-width prefix) 1))
-           (filled (ok--fill-markdown-string text width)))
-      (ok--replace-region
-       beg end
-       (mapconcat (lambda (line)
-                    (if (string-empty-p line)
-                        prefix
-                      (concat prefix " " line)))
-                  (split-string filled "\n")
-                  "\n")))))
+(defun ok--fill-comment (beg end prefix)
+  "Fill the comment lines with PREFIX between BEG and END."
+  (let* ((text (replace-regexp-in-string
+                (concat "^" (regexp-quote prefix) " ?") ""
+                (buffer-substring-no-properties beg end)))
+         (width (- (ok--fill-column) (string-width prefix) 1))
+         (filled (ok--fill-markdown-string text width)))
+    (ok--replace-region
+     beg end
+     (mapconcat (lambda (line)
+                  (if (string-empty-p line)
+                      prefix
+                    (concat prefix " " line)))
+                (split-string filled "\n")
+                "\n"))))
 
 ;;@ Strings and docstrings
 
@@ -225,9 +192,9 @@ same comment prefix. In a string, or before one on its first line, fill
 the string. Elsewhere, call `fill-paragraph'."
   (interactive)
   (require 'markdown-mode)
-  (let (prefix bounds)
-    (cond ((setq prefix (ok--comment-line-prefix))
-           (ok--fill-comment prefix))
+  (let (comment bounds)
+    (cond ((setq comment (ok-comment-block-bounds))
+           (apply #'ok--fill-comment comment))
           ((setq bounds (ok--string-bounds))
            (ok--fill-string (car bounds) (cdr bounds)))
           (t (fill-paragraph)))))

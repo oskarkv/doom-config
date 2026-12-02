@@ -671,18 +671,20 @@ Then unbind TAB in KEYMAP."
       :n "<tab>" 'consult-outline
       :n "i" 'esexp-insert-at-end
       :n "n" 'esexp-insert-at-head
-      :n "l" 'esexp-wrap-form-parens-beg
-      :n "L" 'esexp-wrap-form-parens-end
-      :n "w" 'esexp-wrap-element-parens-beg
-      :n "W" 'esexp-wrap-element-parens-end
-      :n "e[" 'esexp-wrap-element-brackets-beg
-      :n "e]" 'esexp-wrap-element-brackets-end
-      :n "e{" 'esexp-wrap-element-braces-beg
-      :n "e}" 'esexp-wrap-element-braces-end
-      :n "[" 'esexp-wrap-form-brackets-beg
-      :n "]" 'esexp-wrap-form-brackets-end
-      :n "{" 'esexp-wrap-form-braces-beg
-      :n "}" 'esexp-wrap-form-braces-end)
+      ;; Wrap the form or element at point, and insert at the beginning
+      ;; or end.
+      :n "l" (cmd! (esexp-wrap 'form "(" ")" 'beg))
+      :n "L" (cmd! (esexp-wrap 'form "(" ")" 'end))
+      :n "w" (cmd! (esexp-wrap 'element "(" ")" 'beg))
+      :n "W" (cmd! (esexp-wrap 'element "(" ")" 'end))
+      :n "e[" (cmd! (esexp-wrap 'element "[" "]" 'beg))
+      :n "e]" (cmd! (esexp-wrap 'element "[" "]" 'end))
+      :n "e{" (cmd! (esexp-wrap 'element "{" "}" 'beg))
+      :n "e}" (cmd! (esexp-wrap 'element "{" "}" 'end))
+      :n "[" (cmd! (esexp-wrap 'form "[" "]" 'beg))
+      :n "]" (cmd! (esexp-wrap 'form "[" "]" 'end))
+      :n "{" (cmd! (esexp-wrap 'form "{" "}" 'beg))
+      :n "}" (cmd! (esexp-wrap 'form "{" "}" 'end)))
 
 ;;@ Misc modes
 

@@ -283,10 +283,19 @@ The REPL's namespace is set to the buffer's namespace."
   (interactive)
   (cider-interactive-eval "(clj-reload.core/reload)"))
 
+(defun ok-cider-macroexpand-form ()
+  "Macroexpand the innermost form around point once."
+  (interactive)
+  (save-excursion
+    (goto-char (cadr (or (esexp-true-form-positions)
+                         (user-error "Not in a form"))))
+    (cider-macroexpand-1)))
+
 (defun ok-cider-eval-form ()
   "Evaluate the innermost form around point with CIDER."
   (interactive)
-  (apply #'cider-eval-region (esexp-true-form-positions)))
+  (apply #'cider-eval-region (or (esexp-true-form-positions)
+                                 (user-error "Not in a form"))))
 
 (defun ok-cider-xref-fn-refs-select (&optional ns symbol)
   "Pick a reference to NS/SYMBOL with `completing-read' and jump to it."
@@ -386,7 +395,7 @@ Bound to SPC c in Clojure buffers.")
       :n "jb" 'cider-jack-in-clj&cljs
       :n "jj" 'cider-jack-in
       :n "js" 'cider-jack-in-cljs
-      :n "m" 'esexp-cider-macroexpand
+      :n "m" 'ok-cider-macroexpand-form
       ;; Portal
       :n "pc" 'ok-portal-clear
       :n "po" 'ok-portal-open

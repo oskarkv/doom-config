@@ -12,7 +12,8 @@ Plain `eval-region' is silent, so it's hard to tell that it did anything."
 (defun ok-eval-form ()
   "Evaluate the innermost form around point."
   (interactive)
-  (apply #'ok-eval-region (esexp-true-form-positions)))
+  (apply #'ok-eval-region (or (esexp-true-form-positions)
+                              (user-error "Not in a form"))))
 
 ;; Elisp docstrings: the first line is a summary of its own (checkdoc
 ;; wants that), and the other lines start in column 0.
