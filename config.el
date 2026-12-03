@@ -452,6 +452,15 @@ Useful when pasting into web forms."
 It's not a character, so it never inserts anything, and § is typed with
 Caps+q (level 3) instead.")
 
+;; In a terminal, F13 arrives as the code gnome-terminal sends for it,
+;; `\e[25~`. Emacs's xterm support doesn't know that code, so without
+;; this, Emacs reads ESC [ 2 5 ~, and in normal state ~ toggles case.
+(defun ok-decode-f13-h ()
+  "Read the terminal code `\\e[25~' as <f13> in this terminal."
+  (define-key input-decode-map "\e[25~" [f13]))
+
+(add-hook 'tty-setup-hook #'ok-decode-f13-h)
+
 ;;@@ TAB vs C-i
 
 ;; In GUI Emacs the tab key sends <tab>, which falls back to TAB (= C-i)
