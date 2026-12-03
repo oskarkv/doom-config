@@ -124,7 +124,7 @@ PROMPT is a format string, with %s for the current branch."
       :v "e" 'evil-next-visual-line
       :map (magit-status-mode-map magit-mode-map)
       "<tab>" 'magit-section-toggle
-      "§" 'keyboard-quit
+      ok-escape-key 'keyboard-quit
       "<f2>" 'magit-refresh-all
       "gg" 'evil-goto-first-line
       "G" 'evil-goto-line

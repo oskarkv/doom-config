@@ -45,6 +45,10 @@ for mode-specific commands, bound with =(map! ... :prefix "SPC")=.
 
 =C-i= is distinct from TAB; see =ok-move-TAB-to-tab= in =config.el=.
 
+The key left of 1 sends F13 in my layouts (=~/dotfiles/xkb=) and works
+as my escape key (=ok-escape-key= in =config.el=); § is typed with
+Caps+q.
+
 * Conventions
 
 - Headings in code are comments with =@= right after the comment

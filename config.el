@@ -447,6 +447,11 @@ Useful when pasting into web forms."
 
 ;;@ Global keybindings
 
+(defvar ok-escape-key "<f13>"
+  "My escape key: the key left of 1, which sends F13 in my layouts.
+It's not a character, so it never inserts anything, and § is typed with
+Caps+q (level 3) instead.")
+
 ;;@@ TAB vs C-i
 
 ;; In GUI Emacs the tab key sends <tab>, which falls back to TAB (= C-i)
@@ -485,13 +490,12 @@ Then unbind TAB in KEYMAP."
 
 ;;@@ Insert, replace and emacs state
 
-(map! :i "C-§" (cmd! (insert "§"))
-      :i "§" 'evil-normal-state
+(map! :i ok-escape-key 'evil-normal-state
       :i [escape] 'evil-normal-state
       :i [tab] 'complete-symbol
       :i "C-<tab>" (cmd! (insert "\t"))
       :i "C-e" 'doom/delete-backward-word
-      :r "§" 'evil-normal-state
+      :r ok-escape-key 'evil-normal-state
       :r [escape] 'evil-normal-state
       :ir "ESC" 'doom/escape
       :e "C-," 'evil-exit-emacs-state)
@@ -551,7 +555,7 @@ Then unbind TAB in KEYMAP."
       :n "E" 'ok-evil-join
       :n "Å" 'newline-and-indent
       :n "Ñ" 'newline-and-indent
-      :n "§" (cmd! (evil-ex-nohighlight) (evil-force-normal-state))
+      :n ok-escape-key (cmd! (evil-ex-nohighlight) (evil-force-normal-state))
       :n "zx" 'ok-kill-current-buffer
       :n "C-x" 'evil-numbers/inc-at-pt
       :n "C-z" 'evil-numbers/dec-at-pt
@@ -580,7 +584,7 @@ Then unbind TAB in KEYMAP."
       :v "l" evil-inner-text-objects-map
       :v "L" 'evil-insert
       :v "A" 'evil-append
-      :v "§" 'evil-exit-visual-state
+      :v ok-escape-key 'evil-exit-visual-state
       :v [escape] 'evil-exit-visual-state)
 
 ;;@@ SPC prefix (everywhere)
