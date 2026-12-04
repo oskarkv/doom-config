@@ -8,6 +8,26 @@
     (insert-file-contents file-path)
     (split-string (buffer-string) "\n" t)))
 
+(defun ok-property-runs (prop string)
+  "Return STRING cut into runs of equal values of text property PROP.
+Return a list of (VALUE . RUN) in the order of the runs in STRING. Each
+RUN is a longest non-empty substring whose characters all have the
+value VALUE for PROP (values compared with `eq'), and concatenating the
+RUNs gives STRING. Example:
+
+    (ok-property-runs \='p (concat \"a\" (propertize \"bc\" \='p t) \"d\"))
+    => ((nil . \"a\") (t . \"bc\") (nil . \"d\"))"
+  (let ((runs nil)
+        (start 0)
+        (end (length string)))
+    (while (< start end)
+      (let ((next (next-single-property-change start prop string end)))
+        (push (cons (get-text-property start prop string)
+                    (substring string start next))
+              runs)
+        (setq start next)))
+    (nreverse runs)))
+
 ;;§ Comments
 
 (defun ok-heading-line-p ()
@@ -52,5 +72,15 @@ first line, and END the end of the last."
                     (equal (ok-comment-line-prefix) prefix))
           (setq end (pos-eol))))
       (list beg end prefix))))
+
+;;§ Keys
+
+(defun ok-conditional-key (pred def &optional fallback)
+  "Return a key definition that runs DEF when PRED returns non-nil.
+PRED is called with no arguments each time the key is looked up. When
+it returns nil, the key runs FALLBACK instead, or, if FALLBACK is nil,
+whatever the next keymap that binds the key binds it to."
+  `(menu-item "" ,def
+              :filter ,(lambda (cmd) (if (funcall pred) cmd fallback))))
 
 (provide 'utils)

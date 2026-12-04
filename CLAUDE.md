@@ -21,7 +21,8 @@ I mostly write Clojure, some Elisp and a little Python.
   settings and keybindings.
 - =lisp/= :: My own libraries, on the load path:
   - =utils.el= :: Helpers shared by the config and libraries
-    (comment blocks, =file-to-lines=). Only add what is used.
+    (comment blocks, =file-to-lines=, =ok-conditional-key=,
+    =ok-property-runs=). Only add what is used.
   - =esexp.el= :: Evil text objects and commands for
     s-expressions, built on =syntax-ppss=.
   - =fill-as-markdown.el= :: Fill comments and docstrings as
@@ -116,6 +117,23 @@ changes]]), and check these by hand:
 - =config.el=:
   - =ok-projectile-add-find-files-a= :: advises
     =projectile-dir-files-alien=.
+  - =ok-claude-buffer-p= :: reads claude-code-ide's internal
+    =claude-code-ide--session=. If it stops working, =å= / =ä= go to
+    the Claude window again, and =C-z= there stops opening the prompt
+    buffer.
+  - =ok-claude-prompt-draft=, =ok-claude-busy-p= :: read Claude Code's
+    screen: its prompt between rows of =─=, starting with =❯= and a
+    no-break space, and "esc to interrupt" above it when it works.
+    =ok-claude-compose= clears the prompt with one =C-c= (two quit
+    Claude). Check that =C-z= still moves typed text to the prompt
+    buffer, and leaves Claude's prompt empty.
+  - =ok-claude-compose-finish= :: types my text into Claude's prompt
+    and pastes only what I yanked into the buffer, with ghostel's
+    internal =ghostel--paste-text=. It depends on Claude Code turning a
+    typed =[Image #N]= back into its image, and on a space closing its
+    completion list. Check that an image pasted in Claude's prompt
+    survives =C-z= and sending, and that a message ending in =@word=
+    is sent.
   - The WGSL indent rules :: use the grammar's node names.
 - =packages.el=: =reformatter= is pinned to its =main= branch. Remove
   the override if its recipe gets a =:branch=.

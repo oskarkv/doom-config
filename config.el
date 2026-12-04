@@ -969,6 +969,11 @@ newline in its prompt; shells read it as RET."
         :n [remap self-insert-command] #'undefined
         :i [tab] (cmd! (ghostel-send-key "tab"))
         :i "C-e" (cmd! (ghostel-send-key "w" "ctrl"))
+        ;; In Claude Code, C-z opens a buffer to write the prompt in (see
+        ;; Claude Code).
+        :ni "C-z" (ok-conditional-key
+                   (lambda () (ok-claude-buffer-p (current-buffer)))
+                   #'ok-claude-compose)
         :i "S-<return>" #'ok-terminal-send-newline
         :n [escape] (cmd! (ghostel-send-key "escape"))
         :ni "C-g" #'ghostel-send-C-g))
@@ -985,6 +990,169 @@ newline in its prompt; shells read it as RET."
   ;; Let Claude use Emacs's xref, imenu, tree-sitter and project info
   ;; over MCP.
   (claude-code-ide-emacs-tools-setup))
+
+;; Write prompts in an org buffer below Claude's window: C-z in the
+;; Claude window opens it, C-c C-c sends it, and C-c C-k closes it. In
+;; Claude's own prompt, evil-ghostel only edits the line the cursor is
+;; on, and C-g (Claude's own editor) hides the chat until the editor is
+;; done.
+
+(defvar ok-claude-compose-height 10
+  "Height in lines of the window that `ok-claude-compose' opens.")
+
+(defvar-local ok-claude-compose-target nil
+  "The Claude Code terminal buffer that the current prompt buffer is for.")
+
+(defun ok-claude-prompt-bounds (lines)
+  "Return the indices (TOP . BOTTOM) of Claude Code's prompt in LINES.
+LINES are the rows of a Claude Code terminal. Claude draws its prompt
+between two rules: rows of ─ characters, where the top one has the
+session's title in it once the session has one. The prompt's first row
+starts with ❯ and a space (a no-break space, in Claude Code 2.1), and
+the others with two spaces. BOTTOM is the index of the last row of
+only ─, and TOP that of the last row before it that starts with ─. If
+the row after TOP doesn't start with ❯ and a space, return nil."
+  (let* ((bottom (cl-loop for line in lines
+                          for i from 0
+                          when (string-match-p "\\`─+\\'" line)
+                          maximize i))
+         (top (and bottom
+                   (cl-loop for line in lines
+                            for i below bottom
+                            when (string-prefix-p "─" line)
+                            maximize i))))
+    (when (and top
+               (string-match-p "\\`❯[ \u00a0]" (nth (1+ top) lines)))
+      (cons top bottom))))
+
+(defun ok-claude-prompt-draft (screen)
+  "Return the text in Claude Code's prompt, as SCREEN shows it, or nil.
+SCREEN is the text of a Claude Code terminal. The result is the rows
+between the bounds from `ok-claude-prompt-bounds', each without its
+first two characters (❯ and a space, or the indentation) and trailing
+whitespace, joined with newlines, and with trailing whitespace removed.
+Claude wraps long lines itself, so each wrapped row becomes a line."
+  (let ((lines (split-string screen "\n")))
+    (when-let ((bounds (ok-claude-prompt-bounds lines)))
+      (string-trim-right
+       (mapconcat (lambda (row)
+                    (string-trim-right (substring row (min 2 (length row)))))
+                  (seq-subseq lines (1+ (car bounds)) (cdr bounds))
+                  "\n")))))
+
+(defun ok-claude-busy-p (screen)
+  "Return non-nil if SCREEN shows Claude Code working.
+SCREEN is the text of a Claude Code terminal. Claude is working if one
+of the 3 rows above the prompt (see `ok-claude-prompt-bounds') says
+\"esc to interrupt\"."
+  (let ((lines (split-string screen "\n")))
+    (when-let ((bounds (ok-claude-prompt-bounds lines)))
+      (seq-some (lambda (row) (string-search "esc to interrupt" row))
+                (seq-subseq lines
+                            (max 0 (- (car bounds) 3))
+                            (car bounds))))))
+
+(defun ok-display-below (window buffer height)
+  "Show BUFFER in a new window HEIGHT lines high below WINDOW.
+Return the new window. If WINDOW is a side window, the new window is a
+side window on the same side, in the slot after WINDOW's; that is below
+WINDOW on the left and right sides, but beside it at the top and
+bottom."
+  (if-let ((side (window-parameter window 'window-side)))
+      (display-buffer-in-side-window
+       buffer
+       `((side . ,side)
+         (slot . ,(1+ (or (window-parameter window 'window-slot) 0)))
+         (window-height . ,height)))
+    (let ((new (split-window window (- height) 'below)))
+      (set-window-buffer new buffer)
+      new)))
+
+(defun ok-claude-compose ()
+  "Open a buffer below the Claude Code window, to write a prompt in.
+Run it in a Claude Code terminal buffer. Move the text in Claude's
+prompt to the new buffer, unless Claude is working, since clearing the
+prompt (with C-c) would then interrupt it. In the new buffer, C-c C-c
+sends the text to Claude, and C-c C-k closes the buffer without
+sending."
+  (interactive)
+  (let* ((target (current-buffer))
+         (screen (buffer-substring-no-properties (point-min) (point-max)))
+         (draft (ok-claude-prompt-draft screen))
+         (busy (ok-claude-busy-p screen))
+         (buffer (generate-new-buffer "*claude-prompt*")))
+    (cond ((or (null draft) (string-empty-p draft))
+           (setq draft nil))
+          (busy
+           (message "Claude is working, so its prompt's text stays there")
+           (setq draft nil))
+          (t (ghostel-send-key "c" "ctrl")))
+    (with-current-buffer buffer
+      (org-mode)
+      ;; solaire-mode (from Doom) gives buffers without a file another
+      ;; background and current line face; make this one look like a
+      ;; file's buffer.
+      (when (bound-and-true-p solaire-mode)
+        (solaire-mode -1))
+      (when draft
+        (insert draft))
+      (setq-local ok-claude-compose-target target
+                  ok-finish-function #'ok-claude-compose-finish)
+      ;; Mark what I paste here, so that it reaches Claude as pasted
+      ;; text (see `ok-claude-compose-finish').
+      (add-hook 'yank-transform-functions #'ok-mark-yanked nil t)
+      (ok-finish-mode))
+    (select-window (ok-display-below (selected-window)
+                                     buffer
+                                     ok-claude-compose-height))
+    (evil-insert-state)))
+
+(defun ok-mark-yanked (string)
+  "Return a copy of STRING with text property `ok-yanked' t on all of it.
+For `yank-transform-functions'."
+  (let ((copy (copy-sequence string)))
+    (add-text-properties 0 (length copy) '(ok-yanked t) copy)
+    copy))
+
+(defun ok-claude-compose-finish (send)
+  "Close the current prompt buffer and its window.
+If SEND is non-nil, first send the buffer's text, without surrounding
+whitespace, to its Claude Code terminal (`ok-claude-compose-target'),
+then a space and RET. Text that was yanked into the buffer (marked by
+`ok-mark-yanked') is pasted there, and the rest is typed. Then select
+the Claude window."
+  (let ((text (string-trim (buffer-string)))
+        (target ok-claude-compose-target)
+        (buffer (current-buffer)))
+    (when (and send (not (buffer-live-p target)))
+      (user-error "Its Claude Code buffer is gone"))
+    (when (and send (not (string-empty-p text)))
+      (with-current-buffer target
+        ;; Claude Code marks pasted text as such for Claude, so only
+        ;; paste what I pasted, and type what I wrote. Typing also
+        ;; brings back images: Claude Code turns a typed [Image #N]
+        ;; into its image, but not a pasted one.
+        (pcase-dolist (`(,yanked . ,run) (ok-property-runs 'ok-yanked text))
+          (if yanked
+              (ghostel--paste-text run)
+            (ghostel-send-string run)))
+        ;; Typed text ending in @word or /command leaves Claude's
+        ;; completion list open, and RET would pick from it. A space
+        ;; closes it.
+        (ghostel-send-string " "))
+      ;; Give Claude a moment to take in the text before RET, as
+      ;; `claude-code-ide-send-prompt' does.
+      (run-at-time 0.1 nil
+                   (lambda ()
+                     (when (buffer-live-p target)
+                       (with-current-buffer target
+                         (ghostel-send-string "\r"))))))
+    (when-let ((window (get-buffer-window buffer)))
+      (ignore-errors (delete-window window)))
+    (kill-buffer buffer)
+    (when-let ((window (and (buffer-live-p target)
+                            (get-buffer-window target))))
+      (select-window window))))
 
 ;;§ Tests
 
