@@ -321,6 +321,62 @@ C-x #), so that emacsclient returns."
       :n "o" 'Buffer-menu-other-window
       :n "f" 'Buffer-menu-switch-other-window)
 
+;;§§ C-c C-c and C-c C-k in emacsclient buffers
+
+;; In buffers opened with emacsclient (like Claude Code's C-g, or any
+;; program that runs $EDITOR), C-c C-c saves and finishes, and C-c C-k
+;; finishes without saving, as in magit's commit message buffers. Those
+;; have the same keys from with-editor, so these commands hand over to
+;; it there.
+
+(defun ok-server-finish (save)
+  "Finish editing the current emacsclient buffer, so emacsclient returns.
+If SAVE is non-nil, save the buffer first. Otherwise revert it, so the
+file keeps its last saved contents."
+  (if save
+      (save-buffer)
+    (when (buffer-modified-p)
+      (revert-buffer :ignore-auto :noconfirm)))
+  (server-edit))
+
+(defun ok-server-done ()
+  "Save the current emacsclient buffer and finish editing it.
+In org-mode, run org's C-c C-c instead, which does this through
+`ok-org-server-done-h' when it has nothing else to do. Under
+with-editor (magit), run `with-editor-finish'."
+  (interactive)
+  (cond ((bound-and-true-p with-editor-mode)
+         (call-interactively #'with-editor-finish))
+        ((derived-mode-p 'org-mode)
+         (call-interactively #'org-ctrl-c-ctrl-c))
+        (t (ok-server-finish t))))
+
+(defun ok-server-abort ()
+  "Finish editing the current emacsclient buffer without saving it.
+Under with-editor (magit), run `with-editor-cancel'."
+  (interactive)
+  (if (bound-and-true-p with-editor-mode)
+      (call-interactively #'with-editor-cancel)
+    (ok-server-finish nil)))
+
+(defun ok-org-server-done-h ()
+  "Save and finish the current buffer if emacsclient opened it.
+Return non-nil if it did. For `org-ctrl-c-ctrl-c-final-hook', which org
+runs when C-c C-c has nothing else to do."
+  (when (bound-and-true-p server-buffer-clients)
+    (ok-server-finish t)
+    t))
+
+(add-hook 'org-ctrl-c-ctrl-c-final-hook #'ok-org-server-done-h)
+
+(define-minor-mode ok-server-edit-mode
+  "Finish an emacsclient buffer with C-c C-c (save) or C-c C-k (don't)."
+  :keymap (define-keymap
+            "C-c C-c" #'ok-server-done
+            "C-c C-k" #'ok-server-abort))
+
+(add-hook 'server-visit-hook #'ok-server-edit-mode)
+
 ;;§ Projects
 
 ;; A project can list extra files for projectile to find (e.g. files that
