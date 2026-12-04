@@ -2,7 +2,7 @@
 
 ;; Git: magit, git-rebase and smerge.
 
-;;@ Magit
+;;§ Magit
 
 (after! magit
   ;; Don't highlight word-level changes within hunks.
@@ -40,7 +40,7 @@
 (map! :leader
       :desc "Copy current branch" "g M-y" 'ok-magit-copy-current-branch)
 
-;;@@ Keybindings
+;;§§ Keybindings
 
 (defun ok-rebind-in-keymaps (prefix suffix bindings)
   "Change BINDINGS in all keymap variables named PREFIX...SUFFIX.
@@ -165,7 +165,7 @@ PROMPT is a format string, with %s for the current branch."
       :n "gz" 'magit-jump-to-stashes
       :n "z" 'magit-stash)
 
-;;@@ git-rebase (the interactive rebase todo list)
+;;§§ git-rebase (the interactive rebase todo list)
 
 ;; evil-collection binds its own keys in `git-rebase-mode-map' after
 ;; git-rebase loads, overriding some of these (u, e). Binding them from
@@ -204,7 +204,7 @@ PROMPT is a format string, with %s for the current branch."
       :nie "C-<up>" 'git-commit-prev-message
       :nie "C-<down>" 'git-commit-next-message)
 
-;;@ smerge (resolving merge conflicts)
+;;§ smerge (resolving merge conflicts)
 
 (defvar ok-smerge-map (make-sparse-keymap)
   "Commands for resolving merge conflicts. Bound to SPC u.")

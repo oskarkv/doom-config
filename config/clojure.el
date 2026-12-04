@@ -3,7 +3,7 @@
 ;; Clojure: clojure-mode, font lock, indentation, docstrings, CIDER,
 ;; clj-refactor and Portal.
 
-;;@ clojure-mode
+;;§ clojure-mode
 
 (defun ok-clojure-mode-setup-h ()
   "Set up a Clojure buffer."
@@ -77,7 +77,7 @@
                   (with-gensyms 1)))
     (put-clojure-indent (car spec) (cadr spec))))
 
-;;@@ Font lock
+;;§§ Font lock
 
 ;; My rules are added around clojure-mode's own. Font lock applies rules
 ;; in order, and text that one rule has highlighted is left alone by the
@@ -142,7 +142,7 @@ highlights all of `str/join` as a function."
             0 'clojure-number-face)
            ("[~@'`#]" 0 'clojure-quote-face)))))
 
-;;@@ Docstring indentation
+;;§§ Docstring indentation
 
 (defun ok-clojure-indent-docstring-line ()
   "Indent a docstring line to line up with the text after the quote.
@@ -165,7 +165,7 @@ regardless of where the docstring is.)"
 (advice-add 'clojure-indent-line :before-until
             #'ok-clojure-indent-docstring-line)
 
-;;@@ Unwinding threading macros
+;;§§ Unwinding threading macros
 
 ;; `clojure-unwind' (SPC ru) only knows -> and ->>, and its regexps are
 ;; hard-coded. This is a copy that also handles my ->$, ->>$, +>$ and
@@ -202,7 +202,7 @@ With universal argument \\[universal-argument], fully unwind thread."
 
 (advice-add 'clojure-unwind :override #'ok-clojure-unwind)
 
-;;@ CIDER
+;;§ CIDER
 
 (after! cider
   (set-popup-rules!
@@ -310,7 +310,7 @@ The REPL's namespace is set to the buffer's namespace."
        (completing-read (format "References for %s: " symbol) results))
     (message "No references for %S found" symbol)))
 
-;;@@ Portal
+;;§§ Portal
 
 (defun ok-portal-open ()
   "Open Portal and send `tap>' values to it."
@@ -330,7 +330,7 @@ The REPL's namespace is set to the buffer's namespace."
   (interactive)
   (cider-nrepl-sync-request:eval "(portal.api/close)"))
 
-;;@ clj-refactor
+;;§ clj-refactor
 
 (defvar ok-clj-refactor-map (make-sparse-keymap)
   "All clj-refactor commands under their two-letter mnemonics.
@@ -353,7 +353,7 @@ Bound to SPC c in Clojure buffers.")
         "nn" (cmd! (cljr--clean-ns nil :no-prune))
         "cn" 'ok-clean-ns))
 
-;;@ Keybindings
+;;§ Keybindings
 
 (map! :after cider
       :map cider-popup-buffer-mode-map

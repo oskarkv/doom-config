@@ -5,7 +5,7 @@
 ;; Must be set before org loads.
 (setq org-directory "~/org/")
 
-;;@ Settings
+;;§ Settings
 
 (after! org
   (setq org-clock-clocked-in-display nil
@@ -93,7 +93,7 @@ and for file links the file's name."
 
 (setq org-link-make-description-function #'ok-make-link-description)
 
-;;@ Cleaning up a buffer
+;;§ Cleaning up a buffer
 
 (defun ok-org-fill-region (start end)
   "Fill every paragraph between START and END."
@@ -147,7 +147,7 @@ and for file links the file's name."
     (ok-org-fill-buffer-excluding-code-blocks)
     (ok-org-fix-blank-lines)))
 
-;;@ Wrapping lines in blocks
+;;§ Wrapping lines in blocks
 
 (defun ok-org-wrap-in-block (beg end type)
   "Insert #+BEGIN_TYPE at BEG and #+END_TYPE at END."
@@ -170,7 +170,7 @@ and for file links the file's name."
   :move-point nil
   (ok-org-wrap-in-block beg end "SRC"))
 
-;;@ Keybindings
+;;§ Keybindings
 
 (defun ok-org-set-custom-id (id)
   "Set the CUSTOM_ID property of the current heading to ID."
@@ -249,7 +249,7 @@ and for file links the file's name."
       :nvm "q" 'ok-org-quote-block
       :nvm "s" 'ok-org-src-block)
 
-;;@ Export
+;;§ Export
 
 (setq org-odt-preferred-output-format "docx")
 

@@ -13,7 +13,7 @@
 ;; `,` is Doom's leader and `, m` its localleader. `SPC` is my own prefix
 ;; for mode-specific commands (bound with `:prefix "SPC"`).
 
-;;@ Libraries
+;;§ Libraries
 
 ;; My own libraries live in `lisp/`.
 (add-load-path! "lisp")
@@ -25,18 +25,18 @@
 ;; Fill comments and docstrings as markdown.
 (require 'fill-as-markdown)
 
-;;@ Personal info
+;;§ Personal info
 
 (setq user-full-name "Oskar Kvist"
       user-mail-address "oskar.kvist@gmail.com")
 
-;;@ Leader keys
+;;§ Leader keys
 
 ;; `,` for Doom's commands; SPC is free for my own.
 (setq doom-leader-key ","
       doom-localleader-key ", m")
 
-;;@ UI
+;;§ UI
 
 (setq doom-font (font-spec :family "monospace" :size 14)
       doom-theme 'doom-molokai)
@@ -53,7 +53,7 @@
 ;; Don't ask before quitting.
 (setq confirm-kill-emacs nil)
 
-;;@@ Faces
+;;§§ Faces
 
 ;; rainbow-delimiters only defines 9 depth faces; add two more.
 (defface rainbow-delimiters-depth-10-face '((t (:foreground "#CC00EE"))) "")
@@ -93,7 +93,7 @@
 
 (add-hook 'prog-mode-hook #'rainbow-delimiters-mode)
 
-;;@ Editing
+;;§ Editing
 
 (setq-default scroll-margin 5
               abbrev-mode t
@@ -121,7 +121,7 @@
 ;; defaults (numbered, kept in `~/.config/emacs/.local/cache/backup/`).
 (setq make-backup-files t)
 
-;;@@ Fill column indicator
+;;§§ Fill column indicator
 
 ;; A thick bar at `fill-column`. The character is a 5/8 block, which is
 ;; about 5 pixels wide at this font size.
@@ -129,7 +129,7 @@
 (add-hook! '(text-mode-hook prog-mode-hook conf-mode-hook)
            #'display-fill-column-indicator-mode)
 
-;;@@ Prose
+;;§§ Prose
 
 ;; Text buffers: hard-wrap at 64 columns, centred in the window with
 ;; olivetti.
@@ -145,7 +145,7 @@
 ;; html-mode derives from text-mode, but I want normal line lengths there.
 (add-hook! 'html-mode-hook (setq fill-column 80))
 
-;;@@ Abbrevs
+;;§§ Abbrevs
 
 ;; Swedish abbreviations.
 (define-abbrev-table 'global-abbrev-table
@@ -158,7 +158,7 @@
 
 (add-hook! 'minibuffer-setup-hook (abbrev-mode -1))
 
-;;@@ Snippets
+;;§§ Snippets
 
 (after! yasnippet
   (map! :map yas-minor-mode-map
@@ -167,7 +167,7 @@
 ;; yasnippet would otherwise steal TAB in terminals.
 (add-hook! 'term-mode-hook (yas-minor-mode -1) (setq yas-dont-activate t))
 
-;;@@ File types
+;;§§ File types
 
 (add-to-list 'auto-mode-alist '("\\.wgsl\\'" . wgsl-ts-mode))
 
@@ -226,14 +226,14 @@
            ((parent-is "struct_declaration")
             parent-bol wgsl-ts-mode-indent-offset)))))
 
-;;@@ Comment headings
+;;§§ Comment headings
 
 ;; Headings in code are comments with a marker right after the comment
-;; characters: `;;@ Heading`, `;;@@ Subheading` and so on. They fold with
+;; characters: `;;§ Heading`, `;;§§ Subheading` and so on. They fold with
 ;; outline-minor-mode (TAB in normal state) and are coloured like org
 ;; headings. Comments starting with `;;;` or `;;;;` are just comments.
 
-(defvar ok-heading-marker "@"
+(defvar ok-heading-marker "§"
   "The character that turns a comment into a heading.
 Repeat it for deeper levels. Must be a single character.")
 
@@ -264,7 +264,7 @@ Repeat it for deeper levels. Must be a single character.")
 ;; set their own `outline-regexp'.
 (add-hook 'after-change-major-mode-hook #'ok-comment-headings-h)
 
-;;@ Buffers and windows
+;;§ Buffers and windows
 
 ;; Let `next-buffer`/`previous-buffer` (M-f/M-p) also visit REPL buffers,
 ;; which Doom otherwise considers "unreal" and skips.
@@ -321,7 +321,7 @@ C-x #), so that emacsclient returns."
       :n "o" 'Buffer-menu-other-window
       :n "f" 'Buffer-menu-switch-other-window)
 
-;;@ Projects
+;;§ Projects
 
 ;; A project can list extra files for projectile to find (e.g. files that
 ;; git ignores) in `.find-files`, one path per line, relative to the
@@ -342,9 +342,9 @@ C-x #), so that emacsclient returns."
   (advice-add 'projectile-dir-files-alien :around
               #'ok-projectile-add-find-files-a))
 
-;;@ Evil
+;;§ Evil
 
-;;@@ States
+;;§§ States
 
 (add-to-list 'evil-emacs-state-modes 'term-mode)
 (delete 'term-mode evil-insert-state-modes)
@@ -357,7 +357,7 @@ C-x #), so that emacsclient returns."
 (after! evil
   (setq evil-indent-convert-tabs nil))
 
-;;@@ Motions
+;;§§ Motions
 
 (defmacro ok-define-line-motion (name lines)
   "Define an evil motion NAME that moves LINES visual lines.
@@ -373,7 +373,7 @@ Negative LINES moves up."
 (ok-define-line-motion ok-move-down-5-lines 5)
 (ok-define-line-motion ok-move-up-5-lines -5)
 
-;;@@ Operators
+;;§§ Operators
 
 (evil-define-operator ok-evil-reddit-yank
   (beg end type register yank-handler)
@@ -431,7 +431,7 @@ Useful when pasting into web forms."
       (backward-char)
       (insert "`"))))
 
-;;@@ Macros
+;;§§ Macros
 
 (evil-define-command ok-run-q-macro (count)
   "Run the macro in register q."
@@ -445,7 +445,7 @@ Useful when pasting into web forms."
   (interactive "<c>")
   (evil-execute-macro count (evil-get-register ?w)))
 
-;;@ Global keybindings
+;;§ Global keybindings
 
 (defvar ok-escape-key "<f13>"
   "My escape key: the key left of 1, which sends F13 in my layouts.
@@ -461,7 +461,7 @@ Caps+q (level 3) instead.")
 
 (add-hook 'tty-setup-hook #'ok-decode-f13-h)
 
-;;@@ TAB vs C-i
+;;§§ TAB vs C-i
 
 ;; In GUI Emacs the tab key sends <tab>, which falls back to TAB (= C-i)
 ;; when <tab> is unbound. I bind C-i to my own things, so in maps where
@@ -474,7 +474,7 @@ Then unbind TAB in KEYMAP."
     (define-key keymap (kbd "<tab>") (lookup-key keymap (kbd "TAB"))))
   (define-key keymap (kbd "TAB") nil))
 
-;;@@ Without state
+;;§§ Without state
 
 (map! "C-i" 'end-of-line
       "C-n" 'beginning-of-line
@@ -497,7 +497,7 @@ Then unbind TAB in KEYMAP."
 (map! :map key-translation-map
       "ESC" (kbd "C-g"))
 
-;;@@ Insert, replace and emacs state
+;;§§ Insert, replace and emacs state
 
 (map! :i ok-escape-key 'evil-normal-state
       :i [escape] 'evil-normal-state
@@ -509,7 +509,7 @@ Then unbind TAB in KEYMAP."
       :ir "ESC" 'doom/escape
       :e "C-," 'evil-exit-emacs-state)
 
-;;@@ Operator state
+;;§§ Operator state
 
 (map! :o "l" evil-inner-text-objects-map
       :o "i" nil
@@ -517,7 +517,7 @@ Then unbind TAB in KEYMAP."
       :o "e" 'evil-next-line
       :o "u" 'evil-previous-line)
 
-;;@@ Motion state
+;;§§ Motion state
 
 (map! :m "SPC" nil
       :m "k" nil
@@ -543,7 +543,7 @@ Then unbind TAB in KEYMAP."
       :m "C-o" 'better-jumper-jump-forward
       :m "C-," 'evil-emacs-state)
 
-;;@@ Normal state
+;;§§ Normal state
 
 (map! :n "C-n" nil
       :n "u" nil
@@ -586,7 +586,7 @@ Then unbind TAB in KEYMAP."
       :nvm "gy" 'ok-evil-reddit-yank
       :nvm "gq" 'ok-org-quote-block)
 
-;;@@ Visual state
+;;§§ Visual state
 
 (map! :v "u" nil
       :v "i" nil
@@ -596,7 +596,7 @@ Then unbind TAB in KEYMAP."
       :v ok-escape-key 'evil-exit-visual-state
       :v [escape] 'evil-exit-visual-state)
 
-;;@@ SPC prefix (everywhere)
+;;§§ SPC prefix (everywhere)
 
 (map! :prefix "SPC"
       :n "v" 'browse-url-at-point
@@ -610,7 +610,7 @@ Then unbind TAB in KEYMAP."
       :prefix "SPC"
       :n "f" 'ok-fill-as-markdown)
 
-;;@@ Leader (,)
+;;§§ Leader (,)
 
 (map! :leader
       ;; Apparently, one should bind this here, not in the file map.
@@ -630,7 +630,7 @@ Then unbind TAB in KEYMAP."
       "b" 'switch-to-buffer
       "l" 'ok-list-buffers)
 
-;;@ Completion
+;;§ Completion
 
 ;; Don't pop up the completion menu when idling in insert mode; only
 ;; complete on demand (TAB in insert state).
@@ -654,7 +654,7 @@ Then unbind TAB in KEYMAP."
       "C-<return>" 'exit-minibuffer
       "M-n" 'doom/delete-backward-word)
 
-;;@ Structural editing (esexp)
+;;§ Structural editing (esexp)
 
 ;; s-expression editing in all programming modes (and the CIDER REPL).
 (map! :map (prog-mode-map cider-repl-mode-map)
@@ -697,7 +697,7 @@ Then unbind TAB in KEYMAP."
       :n "{" (cmd! (esexp-wrap 'form "{" "}" 'beg))
       :n "}" (cmd! (esexp-wrap 'form "{" "}" 'end)))
 
-;;@ Misc modes
+;;§ Misc modes
 
 (map! :map comint-mode-map
       "," nil)
@@ -714,7 +714,7 @@ Then unbind TAB in KEYMAP."
       :prefix "SPC"
       :n "et" (cmd! (shell-command "make")))
 
-;;@@ Webpaste
+;;§§ Webpaste
 
 (setq webpaste-provider-priority
       '("dpaste.com" "gist.github.com" "paste.mozilla.org" "dpaste.org"))
@@ -725,7 +725,7 @@ Then unbind TAB in KEYMAP."
   :move-point nil
   (webpaste-paste-region beg end))
 
-;;@ Tests
+;;§ Tests
 
 (defun ok-run-tests (&optional selector)
   "Run the tests of my libraries (in `test/') in this Emacs.
@@ -745,7 +745,7 @@ fresh Emacs instead."
     (load file nil t))
   (ert (or selector "^ok-")))
 
-;;@ Language and tool configs
+;;§ Language and tool configs
 
 (load! "config/elisp")
 (load! "config/clojure")

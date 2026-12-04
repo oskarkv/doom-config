@@ -8,11 +8,11 @@
     (insert-file-contents file-path)
     (split-string (buffer-string) "\n" t)))
 
-;;@ Comments
+;;§ Comments
 
 (defun ok-heading-line-p ()
   "Return non-nil if the current line is an outline heading.
-Only when `outline-minor-mode' is on, e.g. `;;@ Heading` comments."
+Only when `outline-minor-mode' is on, e.g. `;;§ Heading` comments."
   (and (bound-and-true-p outline-minor-mode)
        (save-excursion
          (forward-line 0)

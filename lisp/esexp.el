@@ -16,7 +16,7 @@
 (require 'paredit)
 (require 'utils)
 
-;;@ Finding things
+;;§ Finding things
 
 (defun esexp--ppss (&optional pos)
   "Return `syntax-ppss' for POS, without moving point."
@@ -114,7 +114,7 @@ extend if there are blank lines both before and after."
               (point))
             end))))
 
-;;@ Forms, strings, toplevel forms, elements and comments
+;;§ Forms, strings, toplevel forms, elements and comments
 
 (defun esexp-true-form-positions ()
   "Return (BEG END) of the innermost form at point, with prefix chars."
@@ -212,7 +212,7 @@ also the spaces before it."
             (skip-chars-forward " \t")
             (list (point) (pos-eol))))))))
 
-;;@ Text objects
+;;§ Text objects
 
 (defmacro esexp--define-text-objects (key name &optional around-type)
   "Define inner and around text objects for NAME, bound to KEY.
@@ -244,7 +244,7 @@ object, e.g. `line'."
 (define-key evil-inner-text-objects-map "d" #'+evil:defun-txtobj)
 (define-key evil-outer-text-objects-map "d" #'+evil:defun-txtobj)
 
-;;@ Commands
+;;§ Commands
 
 (defun esexp--form-start-or-error ()
   "Return where the innermost form at point starts, or signal an error."

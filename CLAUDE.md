@@ -51,8 +51,8 @@ Caps+q.
 
 * Conventions
 
-- Headings in code are comments with =@= right after the comment
-  characters: =;;@ Heading=, =;;@@ Subheading=. They fold with
+- Headings in code are comments with =§= right after the comment
+  characters: =;;§ Heading=, =;;§§ Subheading=. They fold with
   outline-minor-mode and are highlighted. Comments starting with =;;;=
   or =;;;;= are ordinary comments, not headings (except the first
   line of a file, =;;; file.el -*- lexical-binding: t; -*-=). The

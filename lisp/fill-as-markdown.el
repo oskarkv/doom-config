@@ -26,7 +26,7 @@ quotes as in Python, with the line the docstring starts on.")
   "Non-nil means never join a docstring's first line with the next.
 For languages where the first line is a summary of its own, like Elisp.")
 
-;;@ Filling markdown
+;;§ Filling markdown
 
 (defun ok--fill-markdown-string (text width)
   "Return TEXT, as markdown, filled to WIDTH columns."
@@ -62,7 +62,7 @@ Point and markers in unchanged parts of the text stay where they are."
   "Return the column to fill comments and docstrings to."
   (or ok-markdown-fill-column fill-column))
 
-;;@ Comments
+;;§ Comments
 
 (defun ok--fill-comment (beg end prefix)
   "Fill the comment lines with PREFIX between BEG and END."
@@ -80,7 +80,7 @@ Point and markers in unchanged parts of the text stay where they are."
                 (split-string filled "\n")
                 "\n"))))
 
-;;@ Strings and docstrings
+;;§ Strings and docstrings
 
 (defun ok--string-bounds ()
   "Return (START . END) of the string at point, delimiters included.
@@ -183,7 +183,7 @@ indentation. Return nil if there's no string."
                         "")
              (if tail (concat "\n" tail) "")))))
 
-;;@ The command
+;;§ The command
 
 (defun ok-fill-as-markdown ()
   "Fill the comment or string (e.g. docstring) at point as markdown.

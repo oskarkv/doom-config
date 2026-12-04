@@ -24,7 +24,7 @@ SETTINGS is an alist of buffer-local variables to set first."
                                (ok-markdown-separate-first-line . t)
                                (ok-markdown-docstring-indent . 0)))
 
-;;@ Comments
+;;§ Comments
 
 (ert-deftest ok-fill-clojure-comment ()
   (should
@@ -64,11 +64,11 @@ SETTINGS is an alist of buffer-local variables to set first."
    (equal
     (ok-fill-test
      'clojure-mode
-     (concat ";;@ Heading\n"
+     (concat ";;§ Heading\n"
              ";; A comment right below a heading that is long enough to"
              " need filling, yes indeed it is long.")
      ok-fill-test-clojure "A comment")
-    (concat ";;@ Heading\n"
+    (concat ";;§ Heading\n"
             ";; A comment right below a heading that is long enough to"
             " need filling,\n"
             ";; yes indeed it is long."))))
@@ -87,7 +87,7 @@ SETTINGS is an alist of buffer-local variables to set first."
             " it needs to\n"
             ";; be filled, yes.\n"))))
 
-;;@ Docstrings
+;;§ Docstrings
 
 (ert-deftest ok-fill-clojure-docstring ()
   (should
@@ -203,7 +203,7 @@ SETTINGS is an alist of buffer-local variables to set first."
              "    \"\"\"\n"
              "    return 1\n")))))
 
-;;@ Filling twice
+;;§ Filling twice
 
 (ert-deftest ok-fill-twice-changes-nothing ()
   (ok-test-with-buffer 'clojure-mode

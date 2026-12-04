@@ -22,7 +22,7 @@
      (ok-test-goto ,string)
      ,@body))
 
-;;@ Forms
+;;§ Forms
 
 (ert-deftest ok-esexp-form-inside ()
   (ok-esexp-test-at "baz 1"
@@ -58,7 +58,7 @@
     (should (equal (ok-test-text (esexp-true-toplevel-positions))
                    ok-esexp-test-code))))
 
-;;@ Strings, elements and comments
+;;§ Strings, elements and comments
 
 (ert-deftest ok-esexp-string ()
   (ok-esexp-test-at "string"
@@ -92,7 +92,7 @@
   (ok-test-with-buffer 'clojure-mode "foo |bar"
     (should-not (esexp-true-form-positions))))
 
-;;@ Commands
+;;§ Commands
 
 (ert-deftest ok-esexp-transpose ()
   (ok-esexp-test-at "x (baz"
