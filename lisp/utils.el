@@ -28,6 +28,19 @@ RUNs gives STRING. Example:
         (setq start next)))
     (nreverse runs)))
 
+(defun ok-wait-until (pred seconds)
+  "Wait until PRED returns non-nil, or until SECONDS have passed.
+Call PRED with no arguments, first at once and then about every 0.05
+seconds. In between, let Emacs run processes, timers and redisplay (with
+`sit-for'), so that what PRED checks can change. Return the last value
+PRED returned."
+  (let ((deadline (+ (float-time) seconds))
+        (result nil))
+    (while (and (not (setq result (funcall pred)))
+                (< (float-time) deadline))
+      (sit-for 0.05))
+    result))
+
 ;;§ Comments
 
 (defun ok-heading-line-p ()

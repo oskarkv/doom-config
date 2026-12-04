@@ -1173,6 +1173,31 @@ the Claude window."
                             (get-buffer-window target))))
       (select-window window))))
 
+;; When Emacs exits, ghostel kills Claude with SIGKILL, which gives it no
+;; chance to clean up. Send SIGTERM first, which makes Claude quit as
+;; usual.
+;;
+;; Check after upgrading: this uses ghostel's internal process property
+;; `ghostel--native-pid'. Check that Claude processes started in Emacs
+;; are gone after Emacs exits.
+
+(defun ok-claude-quit-all-h ()
+  "Send SIGTERM to every Claude Code in a terminal, and wait until they exit.
+Wait at most 2 seconds. For `kill-emacs-hook'."
+  (let ((processes (seq-keep (lambda (buffer)
+                               (and (ok-claude-buffer-p buffer)
+                                    (get-buffer-process buffer)))
+                             (buffer-list))))
+    (dolist (process processes)
+      (when-let ((pid (process-get process 'ghostel--native-pid)))
+        (signal-process pid 'SIGTERM)))
+    (ok-wait-until (lambda () (not (seq-some #'process-live-p processes)))
+                   2)))
+
+;; Depth -50 runs this before ghostel's and claude-code-ide's own exit
+;; cleanup, which kill the terminals.
+(add-hook 'kill-emacs-hook #'ok-claude-quit-all-h -50)
+
 ;;§ Tests
 
 (defun ok-run-tests (&optional selector)
