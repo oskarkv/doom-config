@@ -32,24 +32,40 @@
   (org-set-emph-re 'org-emphasis-regexp-components
                    org-emphasis-regexp-components))
 
-(defun ok-org-in-code-p ()
-  "Return non-nil if a line break at point would split ~code~ or =verbatim=.
-For `fill-nobreak-predicate'. Fill calls it with point at the start of
-what would become the next line, which may be the start of the code.
-So look at the space before point instead, which becomes the line
-break: it only has the code's face when the code goes on after it."
+(defvar ok-org-unbreakable-code-length 20
+  "Fill never breaks ~code~ or =verbatim= text up to this many characters.
+Longer code is broken like other text.")
+
+(defun ok-org-in-short-code-p ()
+  "Return non-nil if a line break at point would split short code.
+For `fill-nobreak-predicate'. Short code is ~code~ or =verbatim= text of
+at most `ok-org-unbreakable-code-length' characters.
+
+Fill calls this with point at the start of what would become the next
+line, so look at the space before point, which becomes the line break.
+Parse without org's cache, which fill's changes may have made stale."
   (and (> (point) (point-min))
-       (let ((faces (ensure-list (get-text-property (1- (point)) 'face))))
-         (or (memq 'org-verbatim faces) (memq 'org-code faces)))))
+       (let* ((pos (1- (point)))
+              (object (save-excursion
+                        (goto-char pos)
+                        (let ((org-element-use-cache nil))
+                          (org-element-context)))))
+         (and (memq (org-element-type object) '(code verbatim))
+              ;; Inside the markers, not in the blanks after the object.
+              (< (org-element-begin object) pos)
+              (< pos (- (org-element-end object)
+                        (org-element-post-blank object)))
+              (<= (length (org-element-property :value object))
+                  ok-org-unbreakable-code-length)))))
 
 (defun ok-org-mode-setup-h ()
   "Set up an org buffer."
   ;; Only blank lines separate paragraphs (not list items etc.).
   (setq-local paragraph-separate "[ \t\f]*$"
               paragraph-start "\f\\|[ \t]*$")
-  ;; Never break lines inside ~code~ or =verbatim= when filling. Added to
-  ;; org's own predicates (no accidental \\ line breaks etc.).
-  (add-hook 'fill-nobreak-predicate #'ok-org-in-code-p nil t)
+  ;; Don't break lines inside short ~code~ or =verbatim= when filling.
+  ;; Added to org's own predicates (no accidental \\ line breaks etc.).
+  (add-hook 'fill-nobreak-predicate #'ok-org-in-short-code-p nil t)
   (setq-local evil-auto-indent nil)
   (display-fill-column-indicator-mode -1)
   ;; `global-visual-line-mode' isn't enough for org, apparently.
