@@ -45,9 +45,6 @@ for mode-specific commands, bound with =(map! ... :prefix "SPC")=.
 
 =C-i= is distinct from TAB.
 
-The key left of 1 sends F13 in my layouts (=~/dotfiles/xkb=) and works
-as my escape key; § is typed with Caps+q.
-
 * Conventions
 
 - Headings in code are comments with =§= right after the comment
