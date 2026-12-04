@@ -353,9 +353,14 @@ C-x #), so that emacsclient returns."
 (setq evil-snipe-scope 'buffer
       evil-snipe-repeat-scope 'buffer)
 
-;; Don't convert tabs to spaces when indenting with =.
 (after! evil
-  (setq evil-indent-convert-tabs nil))
+  ;; Don't convert tabs to spaces when indenting with =.
+  (setq evil-indent-convert-tabs nil)
+  ;; Put the visual selection in the X primary selection (pasted with
+  ;; middle-click), like any X program. Doom turns this off, because it
+  ;; can be slow outside X and fill clipboard managers; neither applies
+  ;; here (CopyQ ignores the primary selection).
+  (setq evil-visual-update-x-selection-p t))
 
 ;;§§ Motions
 
