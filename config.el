@@ -41,6 +41,25 @@
 (setq doom-font (font-spec :family "monospace" :size 14)
       doom-theme 'doom-molokai)
 
+(defvar ok-char-families
+  (list
+   ;; Claude Code shows ⧉ in its prompt. My font lacks it, and the math
+   ;; font Emacs falls back to makes the line half again as tall.
+   (cons "⧉" "FreeMono"))
+  "Maps strings of characters to the font family to show them in.
+See `ok-set-char-families-h'.")
+
+(defun ok-set-char-families-h ()
+  "Set fonts by character from `ok-char-families'.
+For every pair (CHARS . FAMILY) in it, set the font of every character
+in the string CHARS to FAMILY, in the default fontset."
+  (pcase-dolist (`(,chars . ,family) ok-char-families)
+    (seq-doseq (char chars)
+      (set-fontset-font t char (font-spec :family family)))))
+
+;; Doom resets the fontsets when it sets the fonts, so set these after.
+(add-hook 'after-setting-font-hook #'ok-set-char-families-h)
+
 ;; Start frames 101 columns wide.
 (add-to-list 'default-frame-alist '(width . 101))
 
@@ -173,6 +192,10 @@
 
 ;; I write my CLAUDE.md files (instructions for Claude Code) in org syntax.
 (add-to-list 'auto-mode-alist '("/CLAUDE\\.md\\'" . org-mode))
+;; And my Claude Code prompts, when I edit them in Emacs (C-g in Claude
+;; Code). Claude Code writes them to files named like this:
+;; /tmp/claude-host-1000/claude-prompt-UUID.md
+(add-to-list 'auto-mode-alist '("/claude-prompt-[^/]*\\.md\\'" . org-mode))
 
 (after! treesit
   (add-to-list 'treesit-language-source-alist
@@ -682,6 +705,7 @@ Then unbind TAB in KEYMAP."
       :desc "Open config" "v" (cmd! (find-file "~/.doom.d/config.el"))
       :desc "Webpaste buffer" "h" 'webpaste-paste-buffer
       :desc "List buffers" "l" 'ok-list-buffers
+      :desc "Claude Code" "C" 'claude-code-ide-menu
       "e" 'eval-expression
       "k" 'org-capture
       :desc "Search project for symbol at point"
@@ -788,6 +812,109 @@ Then unbind TAB in KEYMAP."
   :repeat nil
   :move-point nil
   (webpaste-paste-region beg end))
+
+;;§§ Terminals
+
+;; Settings for the terminals vterm and ghostel (Claude Code runs in
+;; ghostel, see Claude Code).
+
+;; A terminal wraps its own lines, so Emacs must not wrap them again.
+;; With `global-visual-line-mode' (see UI), a line as wide as the window
+;; wraps, which moves the cursor at its end to the line below and breaks
+;; full-width lines like Claude Code's separators.
+(defun ok-no-line-wrap-h ()
+  "Turn off line wrapping in the current buffer.
+Turn off `visual-line-mode', and truncate long lines instead."
+  (visual-line-mode -1)
+  (setq-local truncate-lines t))
+
+(add-hook! '(vterm-mode-hook ghostel-mode-hook) #'ok-no-line-wrap-h)
+
+(defun ok-terminal-send-newline ()
+  "Send C-j to the terminal of the current buffer.
+The buffer is a vterm or ghostel buffer. Claude Code reads C-j as a
+newline in its prompt; shells read it as RET."
+  (interactive)
+  (if (derived-mode-p 'ghostel-mode)
+      (ghostel-send-key "j" "ctrl")
+    (vterm-send-key "j" nil nil t)))
+
+;; evil-collection binds vim's keys in vterm, as versions that edit the
+;; terminal's prompt instead of the buffer. Its bindings beat my global
+;; ones, so redo them for my layout. It binds them in its setup function,
+;; after `evil-collection-vterm' has loaded, so `:after' would run too
+;; early; `evil-collection-setup-hook' runs after the setup.
+(defun ok-vterm-evil-keys-h (mode _keymaps)
+  "Rebind evil-collection's vterm keys for my layout, when MODE is vterm."
+  (when (eq mode 'vterm)
+    (map! :map vterm-mode-map
+          ;; Let my global motion keys through: i right, u up, j end of
+          ;; word.
+          :n "i" nil
+          :n "I" nil
+          :n "u" nil
+          :n "j" nil
+          ;; Its insert, undo and down, on my keys. Its down stops at the
+          ;; last prompt.
+          :n "l" 'evil-collection-vterm-insert
+          :n "L" 'evil-collection-vterm-insert-line
+          :n "k" 'vterm-undo
+          :n "e" 'evil-collection-vterm-next-line
+          ;; In normal state, keys that no evil map binds (like I and U)
+          ;; reach vterm's own map, which types them into the terminal.
+          ;; Make them do nothing, as in other buffers.
+          :n [remap vterm--self-insert] #'undefined
+          ;; The program in the terminal edits the prompt, not Emacs, so
+          ;; send it the keys for what these do elsewhere: TAB completes,
+          ;; and C-w deletes the word before the cursor.
+          :i [tab] 'vterm-send-tab
+          :i "C-e" (cmd! (vterm-send-key "w" nil nil t))
+          ;; S-RET inserts a newline elsewhere. claude-code-ide binds it
+          ;; itself, but in Emacs's local map, which evil's insert state
+          ;; map beats.
+          :i "S-<return>" #'ok-terminal-send-newline
+          ;; Terminal programs use ESC and C-g (Claude cancels with ESC,
+          ;; and C-g opens its prompt in $EDITOR), so send them there in
+          ;; both states. My escape key (F13) still leaves insert state.
+          :ni [escape] #'vterm-send-escape
+          :ni "C-g" #'vterm-send-C-g)))
+
+(add-hook 'evil-collection-setup-hook #'ok-vterm-evil-keys-h)
+
+;; evil-ghostel (from Nix, like ghostel) makes evil's commands drive the
+;; terminal's line editor. It remaps evil's commands instead of binding
+;; vim's keys, so my layout works as it is. The keys below do what the
+;; vterm ones above do.
+(use-package! evil-ghostel
+  :hook (ghostel-mode . evil-ghostel-mode)
+  :init
+  ;; Send ESC in insert state to the terminal (Claude cancels with it).
+  ;; My escape key (F13) still leaves insert state.
+  (setq evil-ghostel-escape 'terminal)
+  :config
+  (map! :map evil-ghostel-mode-map
+        ;; Its down stops at the last prompt; my down is e.
+        :n [remap evil-next-visual-line] #'evil-ghostel-next-line
+        ;; Keys that no evil map binds would type into the terminal.
+        :n [remap self-insert-command] #'undefined
+        :i [tab] (cmd! (ghostel-send-key "tab"))
+        :i "C-e" (cmd! (ghostel-send-key "w" "ctrl"))
+        :i "S-<return>" #'ok-terminal-send-newline
+        :n [escape] (cmd! (ghostel-send-key "escape"))
+        :ni "C-g" #'ghostel-send-C-g))
+
+;;§§ Claude Code
+
+;; claude-code-ide runs Claude Code in a terminal buffer (, C opens its
+;; menu).
+(after! claude-code-ide
+  ;; ghostel draws Claude Code without vterm's flicker and broken
+  ;; redraws, and lets evil set the cursor shape (see Terminals). Its
+  ;; native module comes from Nix (see ~/dotfiles/home.nix).
+  (setq claude-code-ide-terminal-backend 'ghostel)
+  ;; Let Claude use Emacs's xref, imenu, tree-sitter and project info
+  ;; over MCP.
+  (claude-code-ide-emacs-tools-setup))
 
 ;;§ Tests
 

@@ -33,3 +33,9 @@
 (package! engrave-faces)
 
 (package! rainbow-delimiters)
+
+;; Claude Code in an Emacs buffer (vterm), connected to Emacs over MCP so
+;; Claude sees the open file and selection and shows its edits in ediff.
+;; Set up in config.el, under Claude Code.
+(package! claude-code-ide
+  :recipe (:host github :repo "manzaltu/claude-code-ide.el"))
