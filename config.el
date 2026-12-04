@@ -303,12 +303,64 @@ Repeat it for deeper levels. Must be a single character.")
         ;; Jump to windows in all frames.
         aw-scope 'global))
 
+(defun ok-claude-buffer-p (buffer)
+  "Return non-nil if BUFFER is the terminal of a Claude Code session."
+  (and (boundp 'claude-code-ide--session)
+       (buffer-local-value 'claude-code-ide--session buffer)))
+
+(defun ok-claude-window-p (window)
+  "Return non-nil if WINDOW shows the terminal of a Claude Code session."
+  (ok-claude-buffer-p (window-buffer window)))
+
+(defun ok-nth-next-window (n skip-p)
+  "Return the window N steps after the selected window.
+The steps go through the windows of the selected frame in the cyclic
+order of `window-list', and only count windows for which SKIP-P returns
+nil. The selected window is always counted, so if K windows are
+counted, N = 0 or any multiple of K gives the selected window, and a
+negative N counts backwards."
+  (let* ((windows (window-list nil nil (selected-window)))
+         (counted (cons (car windows)
+                        (seq-remove skip-p (cdr windows)))))
+    (nth (mod n (length counted)) counted)))
+
 ;; Doom's window-select module remaps `other-window' to `ace-window'. Bind
 ;; this to get plain `other-window'.
 (defun ok-other-window (count)
-  "Select the COUNTth next window, like plain `other-window'."
+  "Select the COUNTth next window, like plain `other-window'.
+Skip windows that show Claude Code; `ok-select-claude-window' goes
+there."
   (interactive "p")
-  (other-window count))
+  (select-window (ok-nth-next-window count #'ok-claude-window-p)))
+
+(defun ok-ace-window (arg)
+  "Run `ace-window' with ARG, but leave out windows that show Claude Code.
+`ok-select-claude-window' goes there."
+  (interactive "p")
+  ;; Load it first, so that `let' binds the variable dynamically.
+  (require 'ace-window)
+  (let ((aw-ignored-buffers
+         (append (mapcar #'buffer-name
+                         (seq-filter #'ok-claude-buffer-p (buffer-list)))
+                 aw-ignored-buffers)))
+    (ace-window arg)))
+
+(defun ok-select-claude-window ()
+  "Select a window that shows Claude Code.
+Take the first such window in the visible frames, in `next-window'
+order starting after the selected window (so that with several, it
+cycles through them). If there is none, show the current project's
+Claude Code buffer with `claude-code-ide-switch-to-buffer'."
+  (interactive)
+  (if-let ((window (seq-find #'ok-claude-window-p
+                             (window-list-1 (next-window nil nil 'visible)
+                                            nil
+                                            'visible))))
+      (progn
+        (unless (eq (window-frame window) (selected-frame))
+          (select-frame-set-input-focus (window-frame window)))
+        (select-window window))
+    (claude-code-ide-switch-to-buffer)))
 
 (defun ok-kill-current-buffer ()
   "Kill the current buffer, but keep the window.
@@ -563,8 +615,6 @@ Then unbind TAB in KEYMAP."
 (map! "C-i" 'end-of-line
       "C-n" 'beginning-of-line
       "C-s" 'save-buffer
-      "C-ä" 'ok-other-window
-      "C-å" 'ace-window
       "M-c" 'evil-snipe-repeat-reverse
       "M-v" 'evil-snipe-repeat
       "M-w" 'er/expand-region
@@ -619,9 +669,16 @@ Then unbind TAB in KEYMAP."
       :m "J" 'evil-forward-WORD-end
       :m "h" 'evil-ex-search-next
       :m "H" 'evil-ex-search-previous
-      :m "å" 'ace-window
+      :m "å" 'ok-ace-window
       :m "ä" 'ok-other-window
+      :m "ö" 'ok-select-claude-window
       :m "Ä" 'evil-window-prev
+      ;; The same keys in my Spanish layout, where the keys of å, ä and ö
+      ;; type ñ, ´ (a dead key) and ¿, and Shift+ä types Ü.
+      :m "ñ" 'ok-ace-window
+      :m [dead-acute] 'ok-other-window
+      :m "¿" 'ok-select-claude-window
+      :m "Ü" 'evil-window-prev
       :m "C-q" 'evil-visual-block
       :m "C-y" 'better-jumper-jump-backward
       :m "C-o" 'better-jumper-jump-forward
@@ -658,9 +715,7 @@ Then unbind TAB in KEYMAP."
       :n "M-t" 'ok-run-q-macro
       :n "M-d" 'ok-run-w-macro
       :n "M-y" 'goto-last-change
-      :n "M-o" 'goto-last-change-reverse
-      ;; The ´ key (a dead key on a Swedish keyboard).
-      :n [dead-acute] 'ok-other-window)
+      :n "M-o" 'goto-last-change-reverse)
 
 ;; g-prefixed operators.
 (map! :nv "gb" 'ok-yank-without-filling
