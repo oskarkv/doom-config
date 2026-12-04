@@ -997,7 +997,7 @@ newline in its prompt; shells read it as RET."
 ;; on, and C-g (Claude's own editor) hides the chat until the editor is
 ;; done.
 
-(defvar ok-claude-compose-height 10
+(defvar ok-claude-compose-height 20
   "Height in lines of the window that `ok-claude-compose' opens.")
 
 (defvar-local ok-claude-compose-target nil
