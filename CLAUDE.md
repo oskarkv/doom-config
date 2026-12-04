@@ -107,6 +107,12 @@ changes]]), and check these by hand:
     =magit-reset-read-branch-or-commit=.
   - =ok-magit-dispatch-keys-a= :: runs after evil-collection's
     =evil-collection-magit-adjust-popups=; check the keys in =M-h=.
+- =config/org.el=:
+  - =ok-org-fontify-whole-markup-a= :: advises
+    =org-fontify-extend-region= (org's
+    =font-lock-extend-after-change-region-function=), and depends on
+    it returning =(BEG . END)=. Check that typing the closing =~= of a
+    =~code~= span over several lines still colours the whole span.
 - =config.el=:
   - =ok-projectile-add-find-files-a= :: advises
     =projectile-dir-files-alien=.

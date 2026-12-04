@@ -7,6 +7,11 @@
 
 ;;§ Settings
 
+(defvar ok-org-emphasis-max-newlines 10
+  "The most newlines inside *bold*, ~code~ etc. that is still fontified.
+Larger values are slower in text with many lone markers, like `~/'
+paths: each one makes org look this many lines ahead for its end.")
+
 (after! org
   (setq org-clock-clocked-in-display nil
         org-M-RET-may-split-line nil
@@ -21,16 +26,38 @@
         '(("TODO" . "#f00") ("INPR" . "#fff")
           ("WAIT" . "#33f") ("DONE" . "#0f0")))
 
-  ;; Controls how *bold*, ~code~ etc. are recognized. The last number is
+  ;; Controls how *bold*, ~code~ etc. are recognized. The last element is
   ;; the maximum number of newlines inside such markup (default 1).
   (setq org-emphasis-regexp-components
-        '("-[:space:]¡¿('\"{"
-          "-[:space:].,:!?;'\")}\\["
-          "[:space:]"
-          "."
-          3))
+        (list "-[:space:]¡¿('\"{"
+              "-[:space:].,:!?;'\")}\\["
+              "[:space:]"
+              "."
+              ok-org-emphasis-max-newlines))
   (org-set-emph-re 'org-emphasis-regexp-components
                    org-emphasis-regexp-components))
+
+;;§§ Markup over several lines
+
+(defun ok-org-fontify-whole-markup-a (region)
+  "Extend REGION by `ok-org-emphasis-max-newlines' lines each way.
+REGION is a (BEG . END) cons.
+
+Advice for `org-fontify-extend-region', which decides what to refontify
+after a change. Without this, only the changed lines are refontified,
+so markup over several lines loses its face, or never gets it: typing
+the closing ~ of a ~code~ span that starts two lines up refontifies
+only the line with the ~, where org can't see the opening one."
+  (save-excursion
+    (cons (progn (goto-char (car region))
+                 (forward-line (- ok-org-emphasis-max-newlines))
+                 (point))
+          (progn (goto-char (cdr region))
+                 (forward-line ok-org-emphasis-max-newlines)
+                 (point)))))
+
+(advice-add 'org-fontify-extend-region
+            :filter-return #'ok-org-fontify-whole-markup-a)
 
 (defvar ok-org-unbreakable-code-length 20
   "Fill never breaks ~code~ or =verbatim= text up to this many characters.
