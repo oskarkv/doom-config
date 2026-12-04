@@ -33,17 +33,23 @@
                    org-emphasis-regexp-components))
 
 (defun ok-org-in-code-p ()
-  "Return non-nil if point is in ~code~ or =verbatim= text."
-  (let ((faces (ensure-list (get-text-property (point) 'face))))
-    (or (memq 'org-verbatim faces) (memq 'org-code faces))))
+  "Return non-nil if a line break at point would split ~code~ or =verbatim=.
+For `fill-nobreak-predicate'. Fill calls it with point at the start of
+what would become the next line, which may be the start of the code.
+So look at the space before point instead, which becomes the line
+break: it only has the code's face when the code goes on after it."
+  (and (> (point) (point-min))
+       (let ((faces (ensure-list (get-text-property (1- (point)) 'face))))
+         (or (memq 'org-verbatim faces) (memq 'org-code faces)))))
 
 (defun ok-org-mode-setup-h ()
   "Set up an org buffer."
   ;; Only blank lines separate paragraphs (not list items etc.).
   (setq-local paragraph-separate "[ \t\f]*$"
               paragraph-start "\f\\|[ \t]*$")
-  ;; Never break lines inside ~code~ or =verbatim= when filling.
-  (setq-local fill-nobreak-predicate #'ok-org-in-code-p)
+  ;; Never break lines inside ~code~ or =verbatim= when filling. Added to
+  ;; org's own predicates (no accidental \\ line breaks etc.).
+  (add-hook 'fill-nobreak-predicate #'ok-org-in-code-p nil t)
   (setq-local evil-auto-indent nil)
   (display-fill-column-indicator-mode -1)
   ;; `global-visual-line-mode' isn't enough for org, apparently.
