@@ -396,13 +396,59 @@ C-x #), so that emacsclient returns."
       :n "o" 'Buffer-menu-other-window
       :n "f" 'Buffer-menu-switch-other-window)
 
-;;§§ C-c C-c and C-c C-k in emacsclient buffers
+;;§§ C-c C-c and C-c C-k to finish a buffer
 
-;; In buffers opened with emacsclient (like Claude Code's C-g, or any
-;; program that runs $EDITOR), C-c C-c saves and finishes, and C-c C-k
-;; finishes without saving, as in magit's commit message buffers. Those
-;; have the same keys from with-editor, so these commands hand over to
-;; it there.
+;; In buffers I write something in and then hand over, C-c C-c finishes
+;; and keeps the text, and C-c C-k finishes and throws it away, as in
+;; magit's commit message buffers. Such buffers are the ones opened with
+;; emacsclient (like Claude Code's C-g, or any program that runs
+;; $EDITOR), and my Claude prompt buffers (see Claude Code). Magit's have
+;; the same keys from with-editor, so these commands hand over to it
+;; there.
+
+(defvar-local ok-finish-function nil
+  "Function that finishes the current buffer, for `ok-finish-mode'.
+It is called with one argument: non-nil to keep the text, nil to throw
+it away.")
+
+(defun ok-finish-done ()
+  "Finish the current buffer and keep its text.
+Call `ok-finish-function' with t. In org-mode, run org's C-c C-c
+instead, which does this through `ok-org-finish-h' when it has nothing
+else to do. Under with-editor (magit), run `with-editor-finish'."
+  (interactive)
+  (cond ((bound-and-true-p with-editor-mode)
+         (call-interactively #'with-editor-finish))
+        ((derived-mode-p 'org-mode)
+         (call-interactively #'org-ctrl-c-ctrl-c))
+        (t (funcall ok-finish-function t))))
+
+(defun ok-finish-abort ()
+  "Finish the current buffer and throw its text away.
+Call `ok-finish-function' with nil. Under with-editor (magit), run
+`with-editor-cancel'."
+  (interactive)
+  (if (bound-and-true-p with-editor-mode)
+      (call-interactively #'with-editor-cancel)
+    (funcall ok-finish-function nil)))
+
+(defun ok-org-finish-h ()
+  "Finish the current buffer and keep its text, if it has a finisher.
+Call `ok-finish-function' with t, and return non-nil, if
+`ok-finish-mode' is on. For `org-ctrl-c-ctrl-c-final-hook', which org
+runs when C-c C-c has nothing else to do."
+  (when (bound-and-true-p ok-finish-mode)
+    (funcall ok-finish-function t)
+    t))
+
+(add-hook 'org-ctrl-c-ctrl-c-final-hook #'ok-org-finish-h)
+
+(define-minor-mode ok-finish-mode
+  "Finish the buffer with C-c C-c (keep the text) or C-c C-k (don't).
+Both call `ok-finish-function', which must be set."
+  :keymap (define-keymap
+            "C-c C-c" #'ok-finish-done
+            "C-c C-k" #'ok-finish-abort))
 
 (defun ok-server-finish (save)
   "Finish editing the current emacsclient buffer, so emacsclient returns.
@@ -414,43 +460,12 @@ file keeps its last saved contents."
       (revert-buffer :ignore-auto :noconfirm)))
   (server-edit))
 
-(defun ok-server-done ()
-  "Save the current emacsclient buffer and finish editing it.
-In org-mode, run org's C-c C-c instead, which does this through
-`ok-org-server-done-h' when it has nothing else to do. Under
-with-editor (magit), run `with-editor-finish'."
-  (interactive)
-  (cond ((bound-and-true-p with-editor-mode)
-         (call-interactively #'with-editor-finish))
-        ((derived-mode-p 'org-mode)
-         (call-interactively #'org-ctrl-c-ctrl-c))
-        (t (ok-server-finish t))))
+(defun ok-server-finish-mode-h ()
+  "Turn on `ok-finish-mode', finishing with `ok-server-finish'."
+  (setq-local ok-finish-function #'ok-server-finish)
+  (ok-finish-mode))
 
-(defun ok-server-abort ()
-  "Finish editing the current emacsclient buffer without saving it.
-Under with-editor (magit), run `with-editor-cancel'."
-  (interactive)
-  (if (bound-and-true-p with-editor-mode)
-      (call-interactively #'with-editor-cancel)
-    (ok-server-finish nil)))
-
-(defun ok-org-server-done-h ()
-  "Save and finish the current buffer if emacsclient opened it.
-Return non-nil if it did. For `org-ctrl-c-ctrl-c-final-hook', which org
-runs when C-c C-c has nothing else to do."
-  (when (bound-and-true-p server-buffer-clients)
-    (ok-server-finish t)
-    t))
-
-(add-hook 'org-ctrl-c-ctrl-c-final-hook #'ok-org-server-done-h)
-
-(define-minor-mode ok-server-edit-mode
-  "Finish an emacsclient buffer with C-c C-c (save) or C-c C-k (don't)."
-  :keymap (define-keymap
-            "C-c C-c" #'ok-server-done
-            "C-c C-k" #'ok-server-abort))
-
-(add-hook 'server-visit-hook #'ok-server-edit-mode)
+(add-hook 'server-visit-hook #'ok-server-finish-mode-h)
 
 ;;§ Projects
 
