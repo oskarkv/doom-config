@@ -1,7 +1,5 @@
 #+title: Doom Emacs config
 
-This file is in org-mode syntax, like all my CLAUDE.md files.
-
 * What this is
 
 My Doom Emacs config ($DOOMDIR). Doom itself is in =~/.config/emacs=.
