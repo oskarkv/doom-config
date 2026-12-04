@@ -76,6 +76,9 @@ whatever FROM is bound to in that keymap, or unbound if FROM is nil."
 ;; The same keys in the magit-dispatch menu (M-h in magit). evil-collection
 ;; changes the menu's keys to match its own keys in magit buffers (e.g. '
 ;; for Submodule); then use my keys for these.
+;;
+;; Check after upgrading: this runs after evil-collection's
+;; `evil-collection-magit-adjust-popups'. Check the keys in M-h.
 (defun ok-magit-dispatch-keys-a (&rest _)
   "Use my keys for some commands in `magit-dispatch'."
   (transient-suffix-put 'magit-dispatch 'magit-reset :key "R")
@@ -90,6 +93,9 @@ whatever FROM is bound to in that keymap, or unbound if FROM is nil."
 ;; the branch or commit at point, or else the current branch (a useless
 ;; default when resetting). Add HEAD~1, to undo the last commit, and make
 ;; it the default when there's nothing at point.
+;;
+;; Check after upgrading: this overrides
+;; `magit-reset-read-branch-or-commit'.
 (defun ok-magit-reset-read-commit (prompt)
   "Read a commit to reset to, suggesting HEAD~1.
 PROMPT is a format string, with %s for the current branch."

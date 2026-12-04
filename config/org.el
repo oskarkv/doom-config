@@ -39,6 +39,10 @@ paths: each one makes org look this many lines ahead for its end.")
 
 ;;§§ Markup over several lines
 
+;; Check after upgrading: this depends on `org-fontify-extend-region'
+;; (org's `font-lock-extend-after-change-region-function') returning
+;; (BEG . END). Check that typing the closing ~ of a ~code~ span over
+;; several lines still colours the whole span.
 (defun ok-org-fontify-whole-markup-a (region)
   "Extend REGION by `ok-org-emphasis-max-newlines' lines each way.
 REGION is a (BEG . END) cons.

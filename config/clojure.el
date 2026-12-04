@@ -103,6 +103,9 @@ after it (possibly after type hints or metadata) gets FACE."
     (1 font-lock-keyword-face)
     (2 ,face nil t)))
 
+;; Check after upgrading: this recognizes two clojure-mode font lock
+;; rules by their shape. If they change, the removal silently stops
+;; (`let-foo` becomes a keyword again, `str/` gets the type face).
 (defun ok-clojure-unwanted-font-lock-rule-p (rule)
   "Return non-nil for the clojure-mode font lock RULEs I don't want.
 One makes any `let-...`, `when-...` or `while-...` symbol a keyword. The
@@ -171,6 +174,8 @@ regardless of where the docstring is.)"
 ;; hard-coded. This is a copy that also handles my ->$, ->>$, +>$ and
 ;; +>>$. The only changes are `[-+]>` instead of `->` in the regexps, and
 ;; an optional `$` after the arrow.
+;;
+;; Check after upgrading: compare with the new `clojure-unwind'.
 (defun ok-clojure-unwind (&optional n)
   "Unwind thread at point or above point by N levels.
 Like `clojure-unwind', but also for ->$, ->>$, +>$ and +>>$.
@@ -225,6 +230,10 @@ With universal argument \\[universal-argument], fully unwind thread."
 ;; CIDER's dynamic font lock doesn't highlight locals as functions, and it
 ;; finds the locals of `(def v (f x))` as if `(f x)` were an arglist. So
 ;; `f` is taken for a local, and isn't highlighted as a function.
+;;
+;; Check after upgrading: this advises CIDER's private
+;; `cider--read-locals-from-arglist'. Check that it still exists, and
+;; whether CIDER has fixed the problem.
 (defun ok-cider-no-locals-in-def-a (fn &rest args)
   "Call FN with ARGS, except right after `(def` or `(defconst`."
   (unless (looking-back "(\\(?:def\\|defconst\\)" (pos-bol))
@@ -236,6 +245,9 @@ With universal argument \\[universal-argument], fully unwind thread."
 ;; My docstring lines line up with the text after the opening quote. The
 ;; doc buffer indents the docstring's first line by two spaces, so the
 ;; other lines end up one space further in. Remove that space.
+;;
+;; Check after upgrading: this depends on `cider-docview-render-info'
+;; taking the arguments (BUFFER INFO ...).
 (defun ok-cider-docview-dedent-a (args)
   "Dedent the docstring in ARGS, the args of `cider-docview-render-info'."
   (pcase-let ((`(,buffer ,info . ,rest) args))

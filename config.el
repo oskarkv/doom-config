@@ -205,6 +205,8 @@ in the string CHARS to FAMILY, in the default fontset."
 ;; - closing braces of structs and blocks line up with the line that
 ;;   opened them, and block bodies are indented from that line;
 ;; - added rules for parameter lists, return types and struct fields.
+;;
+;; Check after upgrading: the rules use the grammar's node names.
 (after! wgsl-ts-mode
   (setq wgsl-ts-mode--indent-rules
         `((wgsl
@@ -303,6 +305,9 @@ Repeat it for deeper levels. Must be a single character.")
         ;; Jump to windows in all frames.
         aw-scope 'global))
 
+;; Check after upgrading: this reads claude-code-ide's internal
+;; `claude-code-ide--session'. If it stops working, å and ä go to the
+;; Claude window again, and C-z there stops opening the prompt buffer.
 (defun ok-claude-buffer-p (buffer)
   "Return non-nil if BUFFER is the terminal of a Claude Code session."
   (and (boundp 'claude-code-ide--session)
@@ -472,6 +477,8 @@ file keeps its last saved contents."
 ;; A project can list extra files for projectile to find (e.g. files that
 ;; git ignores) in `.find-files`, one path per line, relative to the
 ;; project root.
+;;
+;; Check after upgrading: this advises `projectile-dir-files-alien'.
 (defun ok-projectile-add-find-files-a (fn directory)
   "Call FN with DIRECTORY, and add the files in DIRECTORY/.find-files."
   (let ((files (funcall fn directory))
@@ -996,6 +1003,12 @@ newline in its prompt; shells read it as RET."
 ;; Claude's own prompt, evil-ghostel only edits the line the cursor is
 ;; on, and C-g (Claude's own editor) hides the chat until the editor is
 ;; done.
+;;
+;; Check after upgrading: this reads Claude Code's screen: its prompt
+;; between rows of ─, starting with ❯ and a no-break space, and "esc to
+;; interrupt" above it while Claude works. It clears the prompt with
+;; one C-c (two quit Claude). Check that C-z still moves typed text to
+;; the prompt buffer, and leaves Claude's prompt empty.
 
 (defvar ok-claude-compose-height 20
   "Height in lines of the window that `ok-claude-compose' opens.")
@@ -1114,6 +1127,12 @@ For `yank-transform-functions'."
     (add-text-properties 0 (length copy) '(ok-yanked t) copy)
     copy))
 
+;; Check after upgrading: this uses ghostel's internal
+;; `ghostel--paste-text', and depends on Claude Code turning a typed
+;; [Image #N] back into its image, and on a space closing its
+;; completion list. Check that an image pasted in Claude's prompt
+;; survives C-z and sending, and that a message ending in @word is
+;; sent.
 (defun ok-claude-compose-finish (send)
   "Close the current prompt buffer and its window.
 If SEND is non-nil, first send the buffer's text, without surrounding

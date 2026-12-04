@@ -20,13 +20,12 @@ I mostly write Clojure, some Elisp and a little Python.
   =elisp.el=, =python.el=, =org.el=, =git.el=), each with its own
   settings and keybindings.
 - =lisp/= :: My own libraries, on the load path:
-  - =utils.el= :: Helpers shared by the config and libraries
-    (comment blocks, =file-to-lines=, =ok-conditional-key=,
-    =ok-property-runs=). Only add what is used.
+  - =utils.el= :: Helpers shared by the config and libraries. Only
+    add what is used.
   - =esexp.el= :: Evil text objects and commands for
     s-expressions, built on =syntax-ppss=.
   - =fill-as-markdown.el= :: Fill comments and docstrings as
-    markdown, in any language (=SPC f= in code).
+    markdown, in any language.
 - =custom.el= :: Written by Customize; don't edit by hand.
 
 * Keyboard layout
@@ -44,11 +43,10 @@ up/down in many modes.
 =,= is Doom's leader and =, m= its localleader. =SPC= is my own prefix
 for mode-specific commands, bound with =(map! ... :prefix "SPC")=.
 
-=C-i= is distinct from TAB; see =ok-move-TAB-to-tab= in =config.el=.
+=C-i= is distinct from TAB.
 
 The key left of 1 sends F13 in my layouts (=~/dotfiles/xkb=) and works
-as my escape key (=ok-escape-key= in =config.el=); § is typed with
-Caps+q.
+as my escape key; § is typed with Caps+q.
 
 * Conventions
 
@@ -56,8 +54,7 @@ Caps+q.
   characters: =;;§ Heading=, =;;§§ Subheading=. They fold with
   outline-minor-mode and are highlighted. Comments starting with =;;;=
   or =;;;;= are ordinary comments, not headings (except the first
-  line of a file, =;;; file.el -*- lexical-binding: t; -*-=). The
-  marker is set in =ok-heading-marker= in =config.el=.
+  line of a file, =;;; file.el -*- lexical-binding: t; -*-=).
 - Prefix my own functions, variables and commands with =ok-=. Hook
   functions end in =-h=.
 - Use Doom's macros: =map!=, =after!=, =add-hook!=, =setq-hook!=,
@@ -67,8 +64,7 @@ Caps+q.
 - Change other packages' behaviour with settings, advice
   or =transient-suffix-put=, and put the change next to the
   related config. Say in a comment what it changes and why. Only
-  copy a function when there is no other way
-  (like =ok-clojure-unwind=).
+  copy a function when there is no other way.
 - Every file must pass =check-parens= and stay within 80 columns.
 
 * Gotchas found so far
@@ -81,62 +77,17 @@ Caps+q.
   =ok-rebind-in-keymaps= in =config/git.el= changes keys in all of
   them.
 - =general-override-mode-map= with evil states works like an intercept
-  map; it's used for keys that must work in every mode (=M-f=, =M-p=).
+  map; it's used for keys that must work in every mode.
 
 * Check after upgrading Doom or packages
 
-These change other packages' behaviour and depend on code I don't
-control, so they can silently stop working (or become unnecessary)
-after =doom upgrade= or =doom sync -u=. Run the tests (see [[*Testing
-changes]]), and check these by hand:
-
-- =config/clojure.el=:
-  - =ok-clojure-unwind= :: a full copy of clojure-mode's
-    =clojure-unwind=, with support for my =->$= etc. Compare with the
-    new upstream version.
-  - =ok-cider-no-locals-in-def-a= :: advises CIDER's private
-    =cider--read-locals-from-arglist=. Check that it still exists,
-    and whether CIDER fixed =(def v (f x))= (=f= taken for a local).
-  - =ok-cider-docview-dedent-a= :: depends on the arguments of
-    =cider-docview-render-info= (BUFFER INFO ...).
-  - =ok-clojure-unwanted-font-lock-rule-p= :: recognizes two
-    clojure-mode font lock rules by their shape. If they change, the
-    removal silently stops (=let-foo= becomes a keyword again, =str/=
-    gets the type face).
-- =config/git.el=:
-  - =ok-magit-reset-read-commit= :: overrides
-    =magit-reset-read-branch-or-commit=.
-  - =ok-magit-dispatch-keys-a= :: runs after evil-collection's
-    =evil-collection-magit-adjust-popups=; check the keys in =M-h=.
-- =config/org.el=:
-  - =ok-org-fontify-whole-markup-a= :: advises
-    =org-fontify-extend-region= (org's
-    =font-lock-extend-after-change-region-function=), and depends on
-    it returning =(BEG . END)=. Check that typing the closing =~= of a
-    =~code~= span over several lines still colours the whole span.
-- =config.el=:
-  - =ok-projectile-add-find-files-a= :: advises
-    =projectile-dir-files-alien=.
-  - =ok-claude-buffer-p= :: reads claude-code-ide's internal
-    =claude-code-ide--session=. If it stops working, =å= / =ä= go to
-    the Claude window again, and =C-z= there stops opening the prompt
-    buffer.
-  - =ok-claude-prompt-draft=, =ok-claude-busy-p= :: read Claude Code's
-    screen: its prompt between rows of =─=, starting with =❯= and a
-    no-break space, and "esc to interrupt" above it when it works.
-    =ok-claude-compose= clears the prompt with one =C-c= (two quit
-    Claude). Check that =C-z= still moves typed text to the prompt
-    buffer, and leaves Claude's prompt empty.
-  - =ok-claude-compose-finish= :: types my text into Claude's prompt
-    and pastes only what I yanked into the buffer, with ghostel's
-    internal =ghostel--paste-text=. It depends on Claude Code turning a
-    typed =[Image #N]= back into its image, and on a space closing its
-    completion list. Check that an image pasted in Claude's prompt
-    survives =C-z= and sending, and that a message ending in =@word=
-    is sent.
-  - The WGSL indent rules :: use the grammar's node names.
-- =packages.el=: =reformatter= is pinned to its =main= branch. Remove
-  the override if its recipe gets a =:branch=.
+Code that changes other packages' behaviour can depend on code I don't
+control, and silently stop working (or become unnecessary) after =doom
+upgrade= or =doom sync -u=. Such code has a comment starting with
+=Check after upgrading:=, saying what to check; add one to new code
+like that. After upgrading, run the tests (see [[*Testing changes]]),
+and check by hand each place that =grep -rn "Check after upgrading:"
+--include='*.el'= finds.
 
 * Testing changes
 
@@ -154,9 +105,7 @@ etc. over my real Emacs's.
 
 =test/run.sh= runs the ERT tests in =test/= (for =esexp.el= and
 =fill-as-markdown.el=) the same way. Run it after changing those
-libraries and after upgrades, and add tests for new behaviour. In a
-running Emacs, =M-x ok-run-tests= reloads the libraries and tests and
-runs them there (faster, but in that Emacs's current state).
+libraries and after upgrades, and add tests for new behaviour.
 
 To check a mode's bindings, open a buffer in that mode with
 =with-temp-buffer= or =find-file-noselect=, then use =key-binding= or
