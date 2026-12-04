@@ -545,6 +545,9 @@ Then unbind TAB in KEYMAP."
 
 ;;§§ Normal state
 
+;; Normal state looks up keys in the motion state map too, after its own
+;; map. So binding a key to nil here removes evil's normal state binding,
+;; and the key's motion state binding (above) works in normal state too.
 (map! :n "C-n" nil
       :n "u" nil
       :n "e" nil
