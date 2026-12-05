@@ -23,8 +23,8 @@ paths: each one makes org look this many lines ahead for its end.")
         org-todo-keywords
         '((sequence "TODO(t)" "INPR(p)" "WAIT(w)" "|" "DONE(d)"))
         org-todo-keyword-faces
-        '(("TODO" . "#f00") ("INPR" . "#fff")
-          ("WAIT" . "#33f") ("DONE" . "#0f0")))
+        '(("TODO" . "#f00") ("INPR" . "#f7a")
+          ("WAIT" . "#5af") ("DONE" . "#0f0")))
 
   ;; Controls how *bold*, ~code~ etc. are recognized. The last element is
   ;; the maximum number of newlines inside such markup (default 1).
