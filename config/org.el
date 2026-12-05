@@ -92,6 +92,59 @@ only the line with the ~, where org can't see the opening one."
 (advice-add 'org-fontify-extend-region
             :filter-return #'ok-org-fontify-whole-markup-a)
 
+;; Check after upgrading: this depends on `org-do-emphasis-faces'
+;; fontifying one span per call and leaving point after the span's
+;; opening marker. Check that =""=. =a= gets two verbatim spans and that
+;; the =a= in *=a= b* gets the verbatim face.
+(defun ok-org-fontify-span-contents-a (fontify limit)
+  "Call FONTIFY with LIMIT, then fontify the span's contents and skip it.
+Return what FONTIFY returns.
+
+Advice for `org-do-emphasis-faces', which fontifies one span per call
+and leaves point after the span's opening marker, where the next call
+searches from. That causes two problems, which the parser doesn't have:
+
+- Markup at the very start or end of a span's contents, as in *=a= b*
+  or *a =b=*, is not fontified, since a marker must come after a space
+  or other allowed character, or a line start, and before a space or
+  punctuation, or a line end. `*' is none of those.
+- If the span ends with a character that org allows before an opening
+  marker, such as the \" in =\"\"=, the closing marker is taken as an
+  opening one, and in =\"\"=. =a= everything from there to the last =
+  gets the verbatim face.
+
+So fontify all markup in the contents of *bold*, /italic/ etc. with the
+buffer narrowed to the contents, where line starts and ends match at
+the contents' edges, as when the parser parses them. Then move past the
+closing marker. =Verbatim= and ~code~ contain no markup, so they are
+only skipped."
+  (let ((found (funcall fontify limit)))
+    (when found
+      (save-match-data
+        (let* ((verbatim? (memq (char-before) '(?= ?~)))
+               (bounds (save-excursion
+                         ;; Back to the character before the marker,
+                         ;; where org's emphasis regexps start matching.
+                         (backward-char)
+                         (unless (bolp) (backward-char))
+                         (and (looking-at (if verbatim?
+                                              org-verbatim-re
+                                            org-emph-re))
+                              (list (match-beginning 4)
+                                    (match-end 4)
+                                    (match-end 2))))))
+          (when bounds
+            (pcase-let ((`(,beg ,end ,span-end) bounds))
+              (unless verbatim?
+                (save-restriction
+                  (narrow-to-region beg end)
+                  (goto-char beg)
+                  (while (org-do-emphasis-faces end))))
+              (goto-char span-end))))))
+    found))
+
+(advice-add 'org-do-emphasis-faces :around #'ok-org-fontify-span-contents-a)
+
 (defvar ok-org-unbreakable-code-length 20
   "Fill never breaks ~code~ or =verbatim= text up to this many characters.
 Longer code is broken like other text.")
