@@ -2,15 +2,12 @@
 
 ;; Org: editing, keybindings, and export to LaTeX/PDF.
 
-;; Must be set before org loads.
-(setq org-directory "~/org/")
-
 ;;§ Settings
 
-(defvar ok-org-emphasis-max-newlines 10
-  "The most newlines inside *bold*, ~code~ etc. that is still fontified.
-Larger values are slower in text with many lone markers, like `~/'
-paths: each one makes org look this many lines ahead for its end.")
+;;§§ General
+
+;; Must be set before org loads.
+(setq org-directory "~/org/")
 
 (after! org
   (setq org-clock-clocked-in-display nil
@@ -24,8 +21,42 @@ paths: each one makes org look this many lines ahead for its end.")
         '((sequence "TODO(t)" "INPR(p)" "WAIT(w)" "|" "DONE(d)"))
         org-todo-keyword-faces
         '(("TODO" . "#f42") ("INPR" . "#f77")
-          ("WAIT" . "#5af") ("DONE" . "#3f0")))
+          ("WAIT" . "#5af") ("DONE" . "#3f0"))))
 
+(defun ok-org-mode-setup-h ()
+  "Set up an org buffer."
+  ;; Only blank lines separate paragraphs (not list items etc.).
+  (setq-local paragraph-separate "[ \t\f]*$"
+              paragraph-start "\f\\|[ \t]*$")
+  ;; Don't break lines inside short ~code~ or =verbatim= when filling.
+  ;; Added to org's own predicates (no accidental \\ line breaks etc.).
+  (add-hook 'fill-nobreak-predicate #'ok-org-in-short-code-p nil t)
+  (setq-local evil-auto-indent nil)
+  (display-fill-column-indicator-mode -1)
+  ;; `global-visual-line-mode' isn't enough for org, apparently.
+  (visual-line-mode +1))
+
+(add-hook 'org-mode-hook #'ok-org-mode-setup-h)
+
+(add-hook 'org-capture-mode-hook #'evil-insert-state)
+
+;; TAB on a heading cycles through 3 states (folded, children, all), not
+;; just the current subtree's 2.
+(after! evil-org
+  (remove-hook 'org-tab-first-hook #'+org-cycle-only-current-subtree-h))
+
+;; Let C-i be my own binding (see `ok-move-TAB-to-tab' in config.el).
+(after! org (ok-move-TAB-to-tab org-mode-map))
+(after! evil-org (ok-move-TAB-to-tab evil-org-mode-map))
+
+;;§§ Markup
+
+(defvar ok-org-emphasis-max-newlines 10
+  "The most newlines inside *bold*, ~code~ etc. that is still fontified.
+Larger values are slower in text with many lone markers, like `~/'
+paths: each one makes org look this many lines ahead for its end.")
+
+(after! org
   ;; Controls how *bold*, ~code~ etc. are recognized. The last element is
   ;; the maximum number of newlines inside such markup (default 1).
   (setq org-emphasis-regexp-components
@@ -36,8 +67,6 @@ paths: each one makes org look this many lines ahead for its end.")
               ok-org-emphasis-max-newlines))
   (org-set-emph-re 'org-emphasis-regexp-components
                    org-emphasis-regexp-components))
-
-;;§§ Markup over several lines
 
 ;; Check after upgrading: this depends on `org-fontify-extend-region'
 ;; (org's `font-lock-extend-after-change-region-function') returning
@@ -89,31 +118,7 @@ Parse without org's cache, which fill's changes may have made stale."
               (<= (length (org-element-property :value object))
                   ok-org-unbreakable-code-length)))))
 
-(defun ok-org-mode-setup-h ()
-  "Set up an org buffer."
-  ;; Only blank lines separate paragraphs (not list items etc.).
-  (setq-local paragraph-separate "[ \t\f]*$"
-              paragraph-start "\f\\|[ \t]*$")
-  ;; Don't break lines inside short ~code~ or =verbatim= when filling.
-  ;; Added to org's own predicates (no accidental \\ line breaks etc.).
-  (add-hook 'fill-nobreak-predicate #'ok-org-in-short-code-p nil t)
-  (setq-local evil-auto-indent nil)
-  (display-fill-column-indicator-mode -1)
-  ;; `global-visual-line-mode' isn't enough for org, apparently.
-  (visual-line-mode +1))
-
-(add-hook 'org-mode-hook #'ok-org-mode-setup-h)
-
-(add-hook 'org-capture-mode-hook #'evil-insert-state)
-
-;; TAB on a heading cycles through 3 states (folded, children, all), not
-;; just the current subtree's 2.
-(after! evil-org
-  (remove-hook 'org-tab-first-hook #'+org-cycle-only-current-subtree-h))
-
-;; Let C-i be my own binding (see `ok-move-TAB-to-tab' in config.el).
-(after! org (ok-move-TAB-to-tab org-mode-map))
-(after! evil-org (ok-move-TAB-to-tab evil-org-mode-map))
+;;§§ Link descriptions
 
 ;; When inserting a link, suggest a description: the site's name for web
 ;; links, and the file's name for file links.
