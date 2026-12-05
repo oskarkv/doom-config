@@ -38,6 +38,10 @@
 
 ;;§ UI
 
+(setq mouse-wheel-scroll-amount '(15 ((shift) . hscroll)))
+;; Move the screen faster when scrolling the wheel faster.
+(setq mouse-wheel-progressive-speed nil)
+
 (setq doom-font (font-spec :family "monospace" :size 14)
       doom-theme 'doom-molokai)
 
