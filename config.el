@@ -376,6 +376,28 @@ C-x #), so that emacsclient returns."
       (server-edit)
     (kill-current-buffer)))
 
+;; Check after upgrading: this replaces `evil-delete-buffer' (:bd, :bw),
+;; which closes the windows that showed the buffer. Check that this still
+;; does everything else that evil's version does.
+(evil-define-command ok-evil-delete-buffer-a (buffer &optional bang)
+  "Kill BUFFER, or the current buffer if BUFFER is nil, but keep windows.
+Windows that showed it switch to other buffers, as with
+`doom-kill-buffer-fixup-windows'. For a buffer opened with emacsclient,
+finish editing it instead (like C-x #), so that emacsclient returns.
+With BANG, kill it without asking to save it or to kill its processes."
+  (interactive "<b><!>")
+  (with-current-buffer (or buffer (current-buffer))
+    (when bang
+      (set-buffer-modified-p nil)
+      (dolist (process (process-list))
+        (when (eq (process-buffer process) (current-buffer))
+          (set-process-query-on-exit-flag process nil))))
+    (if (bound-and-true-p server-buffer-clients)
+        (server-edit)
+      (doom-kill-buffer-fixup-windows (current-buffer)))))
+
+(advice-add 'evil-delete-buffer :override #'ok-evil-delete-buffer-a)
+
 (defun ok-list-buffers ()
   "Show the buffer list in another window and select it."
   (interactive)
