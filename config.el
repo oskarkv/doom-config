@@ -1060,9 +1060,9 @@ newline in its prompt; shells read it as RET."
         :n [remap self-insert-command] #'undefined
         :i [tab] (cmd! (ghostel-send-key "tab"))
         :i "C-e" (cmd! (ghostel-send-key "w" "ctrl"))
-        ;; In Claude Code, C-z opens a buffer to write the prompt in (see
+        ;; In Claude Code, opens a buffer to write the prompt in (see
         ;; Claude Code).
-        :ni "C-z" (ok-conditional-key
+        :ni "C-s" (ok-conditional-key
                    (lambda () (ok-claude-buffer-p (current-buffer)))
                    #'ok-claude-compose)
         :i "S-<return>" #'ok-terminal-send-newline
