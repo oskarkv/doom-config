@@ -1082,6 +1082,21 @@ newline in its prompt; shells read it as RET."
   ;; over MCP.
   (claude-code-ide-emacs-tools-setup))
 
+;; Claude Code turns on terminal mouse tracking, so ghostel sends it the
+;; mouse wheel, and Claude then scrolls its own view inside a screenful
+;; of the buffer, which hides the rest of the chat from searches. Let
+;; the wheel scroll the Emacs buffer instead.
+;;
+;; Check after upgrading: this advises ghostel's internal
+;; `ghostel--forward-scroll-event', which runs in the buffer under the
+;; mouse and returns nil when the terminal did not take the event.
+(defun ok-ghostel-forward-scroll-p (&rest _)
+  "Return non-nil unless the current buffer is a Claude Code terminal."
+  (not (ok-claude-buffer-p (current-buffer))))
+
+(advice-add 'ghostel--forward-scroll-event :before-while
+            #'ok-ghostel-forward-scroll-p)
+
 ;; Write prompts in an org buffer below Claude's window: C-z in the
 ;; Claude window opens it, C-c C-c sends it, and C-c C-k closes it. In
 ;; Claude's own prompt, evil-ghostel only edits the line the cursor is
