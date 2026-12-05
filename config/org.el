@@ -148,57 +148,131 @@ and for file links the file's name."
 
 ;;§ Cleaning up a buffer
 
-(defun ok-org-fill-region (start end)
-  "Fill every paragraph between START and END."
-  (save-restriction
-    (narrow-to-region start end)
-    (goto-char (point-min))
-    (while (not (eobp))
-      (ignore-errors (org-fill-paragraph nil))
-      (org-forward-paragraph))))
+;; Only paragraph elements are filled: `org-fill-paragraph' with point on
+;; a source block fills the code in the block's language mode.
+(defun ok-org-fill-paragraphs ()
+  "Fill every paragraph element in the buffer.
+This includes paragraphs in list items and quote blocks. Source blocks,
+example blocks, tables etc. contain no paragraph elements, so they are
+not changed."
+  (let ((starts (org-element-map (org-element-parse-buffer 'element)
+                    'paragraph
+                  #'org-element-post-affiliated)))
+    ;; Last first, so filling doesn't move the paragraphs still to fill.
+    (dolist (start (reverse starts))
+      (goto-char start)
+      (org-fill-paragraph))))
 
-(defun ok-org-fill-buffer-excluding-code-blocks ()
-  "Fill the buffer, except source blocks."
-  (interactive)
-  (save-excursion
-    (goto-char (point-min))
-    (let ((start (point)))
-      (while (re-search-forward "^#\\+BEGIN_SRC" nil t)
-        (ok-org-fill-region start (line-beginning-position))
-        (when (re-search-forward "^#\\+END_SRC" nil t)
-          (setq start (line-beginning-position 2))))
-      (ok-org-fill-region start (point-max)))))
+(defun ok-org-chunks (node)
+  "Return the chunks of the org element NODE, in buffer order.
+A chunk is a list (ELEMENT BEG END): ELEMENT is an org element, BEG the
+start of the chunk's first line and END the start of the line after its
+last non-blank line, so a chunk has no trailing blank lines.
+
+A headline gives a chunk for its heading line only, with the headline as
+ELEMENT, followed by the chunks of its contents. `org-data' and
+`section' give the chunks of their contents. Any other element gives one
+chunk for the whole element, so a plain list, with all its items, is one
+chunk."
+  (pcase (org-element-type node)
+    ((or 'org-data 'section)
+     (mapcan #'ok-org-chunks (org-element-contents node)))
+    ('headline
+     (let ((beg (org-element-begin node)))
+       (cons (list node beg (save-excursion (goto-char beg) (pos-bol 2)))
+             (mapcan #'ok-org-chunks (org-element-contents node)))))
+    (_
+     (list (list node
+                 (org-element-begin node)
+                 (save-excursion
+                   (goto-char (org-element-end node))
+                   (skip-chars-backward " \t\n")
+                   (pos-bol 2)))))))
+
+(defun ok-org-logbook-p (element)
+  "Return non-nil if the org ELEMENT is a clock line or a LOGBOOK drawer.
+Compare the drawer's name case-insensitively."
+  (pcase (org-element-type element)
+    ('clock t)
+    ('drawer (string-equal-ignore-case
+              (org-element-property :drawer-name element)
+              "LOGBOOK"))))
+
+(defun ok-org-heading-metadata-p (element)
+  "Return non-nil if the org ELEMENT is part of a heading's metadata.
+That is, if it is a headline, planning line (SCHEDULED: etc.), property
+drawer, or an element that `ok-org-logbook-p' accepts."
+  (or (memq (org-element-type element) '(headline planning property-drawer))
+      (ok-org-logbook-p element)))
+
+(defun ok-org-blank-lines-between (element1 element2)
+  "Return how many blank lines should separate two org elements.
+ELEMENT1 is the first element and ELEMENT2 the one after it. Return 0
+when:
+
+- ELEMENT2 is a planning line or property drawer, which org recognizes
+  only directly under their heading.
+- `ok-org-heading-metadata-p' accepts ELEMENT1, and `ok-org-logbook-p'
+  accepts ELEMENT2. This keeps a heading's metadata together.
+- Both elements have the same type, and it is `keyword', `clock',
+  `diary-sexp' or `babel-call'. These are one line each, so a run of
+  them, like #+title and #+author, stays together.
+
+Otherwise return 1."
+  (let ((type1 (org-element-type element1))
+        (type2 (org-element-type element2)))
+    (if (or (memq type2 '(planning property-drawer))
+            (and (ok-org-heading-metadata-p element1)
+                 (ok-org-logbook-p element2))
+            (and (eq type1 type2)
+                 (memq type1 '(keyword clock diary-sexp babel-call))))
+        0
+      1)))
+
+(defun ok-replace-blank-region (beg end string)
+  "Replace the text between BEG and END with STRING, if it is blank.
+Blank means only spaces, tabs and newlines. Do nothing if the text is
+not blank or already equals STRING."
+  (let ((text (buffer-substring-no-properties beg end)))
+    (when (and (string-match-p "\\`[ \t\n]*\\'" text)
+               (not (equal text string)))
+      (delete-region beg end)
+      (goto-char beg)
+      (insert string))))
 
 (defun ok-org-fix-blank-lines ()
-  "Put exactly one blank line around headings and source blocks."
-  (interactive)
-  (goto-char (point-min))
-  (while (re-search-forward "^\\*+\\s-" nil t)
-    (goto-char (match-beginning 0))
-    (insert "\n")
-    (forward-char)
-    (goto-char (1+ (pos-eol)))
-    (insert "\n"))
-  (goto-char (point-min))
-  (while (re-search-forward "#\\+BEGIN_SRC" nil t)
-    (goto-char (match-beginning 0))
-    (beginning-of-line)
-    (backward-char)
-    (insert "\n")
-    (re-search-forward "#\\+END_SRC" nil t)
-    (forward-char)
-    (insert "\n"))
-  (replace-regexp-in-region "\n\n\n+" "\n\n" (point-min))
-  (goto-char (point-min))
-  (while (looking-at-p "$")
-    (kill-whole-line)))
+  "Separate the org elements in the buffer by exactly one blank line.
+Also remove blank lines at the start and end of the buffer. See
+`ok-org-chunks' for what counts as an element (a list is one element,
+so blank lines between its items are kept), and
+`ok-org-blank-lines-between' for the exceptions."
+  (let ((chunks (ok-org-chunks (org-element-parse-buffer 'element))))
+    (when chunks
+      (ok-replace-blank-region (nth 2 (car (last chunks))) (point-max) "")
+      ;; Last gap first, so changing a gap doesn't move the ones still to
+      ;; change.
+      (cl-loop for (next prev) on (reverse chunks)
+               while prev
+               do (ok-replace-blank-region
+                   (nth 2 prev)
+                   (nth 1 next)
+                   (make-string
+                    (ok-org-blank-lines-between (car prev) (car next))
+                    ?\n)))
+      (ok-replace-blank-region (point-min) (nth 1 (car chunks)) ""))))
 
 (defun ok-org-clean-buffer ()
-  "Fill all paragraphs and normalize blank lines."
+  "Fill all paragraphs and put one blank line between elements.
+See `ok-org-fill-paragraphs' and `ok-org-fix-blank-lines'."
   (interactive)
-  (save-excursion
-    (ok-org-fill-buffer-excluding-code-blocks)
-    (ok-org-fix-blank-lines)))
+  ;; Org's element cache can get out of sync with many scattered edits,
+  ;; and then warns on later edits, like undoing these. So keep the cache
+  ;; out of the edits and rebuild it afterwards.
+  (org-element-with-disabled-cache
+    (save-excursion
+      (ok-org-fill-paragraphs)
+      (ok-org-fix-blank-lines)))
+  (org-element-cache-reset))
 
 ;;§ Wrapping lines in blocks
 
