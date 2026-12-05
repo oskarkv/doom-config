@@ -827,7 +827,68 @@ Then unbind TAB in KEYMAP."
 (map! :after company
       :map company-active-map
       "C-e" 'company-select-next
-      "C-u" 'company-select-previous)
+      "C-u" 'company-select-previous
+      ok-escape-key 'company-abort)
+
+(defun ok-file-name-before-point ()
+  "Returns the text between point and the closest preceding whitespace,
+quote, `=` or bracket character, or the beginning of the buffer if there
+is no such character. Returns \"\" if point is right after one."
+  (buffer-substring-no-properties
+   (save-excursion
+     (skip-chars-backward "^ \t\n\"'`=()[]{}<>")
+     (point))
+   (point)))
+
+(defun ok-file-name-completions (name)
+  "Returns the existing files and directories that complete `name`.
+Each result is the directory part of `name` (possibly empty) followed by
+a file name from that directory that starts with the non-directory part
+of `name`; directory names end with `/`. Relative names are looked up in
+`default-directory`. `./` and `../` are left out."
+  (let ((dir (file-name-directory name)))
+    (when (file-directory-p (expand-file-name (or dir ".")))
+      (thread-last
+        (file-name-all-completions (file-name-nondirectory name)
+                                   (expand-file-name (or dir ".")))
+        (seq-remove (lambda (f) (member f '("./" "../"))))
+        (mapcar (lambda (f) (concat dir f)))))))
+
+(defun ok-company-files (command &optional arg &rest _)
+  "Completes the file name before point with company.
+The name may be any absolute or relative file name, also one without
+`./` in front; relative names are completed in `default-directory`."
+  (interactive (list 'interactive))
+  (pcase command
+    ('interactive
+     (require 'company)
+     (company-begin-backend 'ok-company-files))
+    ('prefix (ok-file-name-before-point))
+    ('candidates (ok-file-name-completions arg))
+    ('kind (if (string-suffix-p "/" arg) 'folder 'file))
+    ;; After a directory is chosen, go on completing the files in it.
+    ;; Company calls this while it is still finishing the completion,
+    ;; with `company-backend` let-bound, so a new completion started here
+    ;; would be undone when it returns; the timer starts it afterwards.
+    ('post-completion
+     (when (string-suffix-p "/" arg)
+       (run-at-time 0 nil #'ok-company-files-restart)))))
+
+(defun ok-company-files-restart ()
+  "Starts `ok-company-files` at point and shows its candidates.
+Does nothing if there are no candidates."
+  ;; Company draws the tooltip and turns on `company-active-map` in
+  ;; `company-post-command`, which only runs after a command, so this
+  ;; runs it too. It aborts completion if `this-command` is nil, as it is
+  ;; in a timer, so `this-command` is bound to the backend.
+  (let ((this-command 'ok-company-files))
+    (condition-case nil
+        (progn
+          (company-begin-backend 'ok-company-files)
+          (company-post-command))
+      (user-error nil))))
+
+(map! :i "C-a" 'ok-company-files)
 
 (map! :after vertico
       :map vertico-map
