@@ -35,7 +35,8 @@ bindings look wrong unless you know this:
 
 - =n= left, =e= down, =u= up, =i= right
 - =l= insert (instead of =i=), and =l= for inner text objects
-- =k= undo, =h= / =H= next/previous search match, =j= end of word
+- =k= undo, =h= / =H= next/previous search match, =j= end of
+  word
 
 Modifier variants follow the same pattern, e.g. =C-u= / =C-e=
 move up/down in many modes.
