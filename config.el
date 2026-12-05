@@ -802,6 +802,7 @@ Then unbind TAB in KEYMAP."
       ;; Apparently, one should bind this here, not in the file map.
       :desc "Find file in project" "fp" 'project-find-file
       :desc "Open config" "v" (cmd! (find-file "~/.doom.d/config.el"))
+      :desc "Load config" "d" (cmd! (load-file "~/.doom.d/config.el"))
       :desc "Webpaste buffer" "h" 'webpaste-paste-buffer
       :desc "List buffers" "l" 'ok-list-buffers
       :desc "Claude Code" "C" 'claude-code-ide-menu
