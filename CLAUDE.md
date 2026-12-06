@@ -17,8 +17,8 @@ little Python.
   =config/= at the end. Global keys stay here; there is no
   separate keys file.
 - =config/= :: One file per language or tool (=clojure.el=,
-  =elisp.el=, =python.el=, =org.el=, =git.el=), each with its
-  own settings and keybindings.
+  =elisp.el=, =python.el=, =org.el=, =git.el=, =claude.el=), each
+  with its own settings and keybindings.
 - =lisp/= :: My own libraries, on the load path:
   - =utils.el= :: Helpers shared by the config and libraries.
     Only add what is used.
