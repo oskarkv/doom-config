@@ -67,6 +67,12 @@ prefix for mode-specific commands, bound with =(map! ... :prefix
   function when there is no other way.
 - Every file must pass =check-parens= and stay within 80
   columns.
+- Don't name keys in comments or docstrings, since they go stale
+  when bindings change. Name the command instead. But in the
+  case of my own commands, keep in mind that they can also go
+  stale if the command is renamed, so do so only if it would be
+  valuable or important (you can assume other commands won't get
+  renamed).
 
 * Gotchas found so far
 
