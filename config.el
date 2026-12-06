@@ -1120,6 +1120,9 @@ newline in its prompt; shells read it as RET."
 (defvar-local ok-claude-compose-target nil
   "The Claude Code terminal buffer that the current prompt buffer is for.")
 
+(defvar-local ok-claude-compose-buffer nil
+  "The prompt buffer of the current Claude Code terminal buffer, or nil.")
+
 (defun ok-claude-prompt-bounds (lines)
   "Return the indices (TOP . BOTTOM) of Claude Code's prompt in LINES.
 LINES are the rows of a Claude Code terminal. Claude draws its prompt
@@ -1185,25 +1188,13 @@ bottom."
       (set-window-buffer new buffer)
       new)))
 
-(defun ok-claude-compose ()
-  "Open a buffer below the Claude Code window, to write a prompt in.
-Run it in a Claude Code terminal buffer. Move the text in Claude's
-prompt to the new buffer, unless Claude is working, since clearing the
-prompt (with C-c) would then interrupt it. In the new buffer, C-c C-c
-sends the text to Claude, and C-c C-k closes the buffer without
-sending."
-  (interactive)
-  (let* ((target (current-buffer))
-         (screen (buffer-substring-no-properties (point-min) (point-max)))
-         (draft (ok-claude-prompt-draft screen))
-         (busy (ok-claude-busy-p screen))
-         (buffer (generate-new-buffer "*claude-prompt*")))
-    (cond ((or (null draft) (string-empty-p draft))
-           (setq draft nil))
-          (busy
-           (message "Claude is working, so its prompt's text stays there")
-           (setq draft nil))
-          (t (ghostel-send-key "c" "ctrl")))
+(define-minor-mode ok-claude-prompt-mode
+  "Minor mode for Claude prompt buffers."
+  :keymap (define-keymap "C-s" #'ok-claude-compose-hide))
+
+(defun ok-claude-compose-new-buffer (target)
+  "Return a new prompt buffer for the Claude Code terminal buffer TARGET."
+  (let ((buffer (generate-new-buffer "*claude-prompt*")))
     (with-current-buffer buffer
       (org-mode)
       ;; solaire-mode (from Doom) gives buffers without a file another
@@ -1211,18 +1202,65 @@ sending."
       ;; file's buffer.
       (when (bound-and-true-p solaire-mode)
         (solaire-mode -1))
-      (when draft
-        (insert draft))
       (setq-local ok-claude-compose-target target
                   ok-finish-function #'ok-claude-compose-finish)
       ;; Mark what I paste here, so that it reaches Claude as pasted
       ;; text (see `ok-claude-compose-finish').
       (add-hook 'yank-transform-functions #'ok-mark-yanked nil t)
-      (ok-finish-mode))
-    (select-window (ok-display-below (selected-window)
-                                     buffer
-                                     ok-claude-compose-height))
+      (ok-finish-mode)
+      (ok-claude-prompt-mode))
+    buffer))
+
+(defun ok-claude-compose ()
+  "Open a buffer below the Claude Code window, to write a prompt in.
+Run it in a Claude Code terminal buffer. If the terminal has a prompt
+buffer that is still live (see `ok-claude-compose-hide'), open that
+one, otherwise a new one. Move the text in Claude's prompt to the end
+of the prompt buffer, on a line of its own, unless Claude is working,
+since clearing the prompt (with C-c) would then interrupt it."
+  (interactive)
+  (let* ((target (current-buffer))
+         (screen (buffer-substring-no-properties (point-min) (point-max)))
+         (draft (ok-claude-prompt-draft screen))
+         (busy (ok-claude-busy-p screen))
+         (buffer (if (buffer-live-p ok-claude-compose-buffer)
+                     ok-claude-compose-buffer
+                   (setq-local ok-claude-compose-buffer
+                               (ok-claude-compose-new-buffer target)))))
+    (cond ((or (null draft) (string-empty-p draft))
+           (setq draft nil))
+          (busy
+           (message "Claude is working, so its prompt's text stays there")
+           (setq draft nil))
+          (t (ghostel-send-key "c" "ctrl")))
+    (when draft
+      (with-current-buffer buffer
+        (goto-char (point-max))
+        (unless (bolp)
+          (insert "\n"))
+        (insert draft)))
+    (select-window (or (get-buffer-window buffer)
+                       (ok-display-below (selected-window)
+                                         buffer
+                                         ok-claude-compose-height)))
     (evil-insert-state)))
+
+(defun ok-claude-compose-close (buffer)
+  "Delete the window of prompt BUFFER, and select its Claude window.
+The Claude window is the one showing BUFFER's `ok-claude-compose-target'."
+  (let ((target (buffer-local-value 'ok-claude-compose-target buffer)))
+    (when-let ((window (get-buffer-window buffer)))
+      (ignore-errors (delete-window window)))
+    (when-let ((window (and (buffer-live-p target)
+                            (get-buffer-window target))))
+      (select-window window))))
+
+(defun ok-claude-compose-hide ()
+  "Close the current prompt buffer's window, but keep the buffer.
+Then select its Claude window. `ok-claude-compose' in that Claude
+window opens the buffer again."
+  (interactive)
+  (ok-claude-compose-close (current-buffer)))
 
 (defun ok-mark-yanked (string)
   "Return a copy of STRING with text property `ok-yanked' t on all of it.
@@ -1270,12 +1308,8 @@ the Claude window."
                      (when (buffer-live-p target)
                        (with-current-buffer target
                          (ghostel-send-string "\r"))))))
-    (when-let ((window (get-buffer-window buffer)))
-      (ignore-errors (delete-window window)))
-    (kill-buffer buffer)
-    (when-let ((window (and (buffer-live-p target)
-                            (get-buffer-window target))))
-      (select-window window))))
+    (ok-claude-compose-close buffer)
+    (kill-buffer buffer)))
 
 ;; When Emacs exits, ghostel kills Claude with SIGKILL, which gives it no
 ;; chance to clean up. Send SIGTERM first, which makes Claude quit as
