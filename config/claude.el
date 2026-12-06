@@ -78,7 +78,7 @@ Claude Code buffer with `claude-code-ide-switch-to-buffer'."
 ;; one C-c (two quit Claude). Check that `ok-claude-compose' still moves
 ;; typed text to the prompt buffer, and leaves Claude's prompt empty.
 
-(defvar ok-claude-compose-height 20
+(defvar ok-claude-compose-height 30
   "Height in lines of the window that `ok-claude-compose' opens.")
 
 (defvar-local ok-claude-compose-target nil
