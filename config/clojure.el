@@ -227,6 +227,14 @@ With universal argument \\[universal-argument], fully unwind thread."
 (add-hook 'cider-inspector-mode-hook #'evil-emacs-state)
 (add-hook 'cider-repl-mode-hook #'rainbow-delimiters-mode)
 
+;; Babashka reports a version with a "sci" suffix, which `version-to-list'
+;; rejects, so CIDER fails to connect to it. This makes "sci" a pre-release
+;; suffix, like "alpha" and "beta".
+;;
+;; Check after upgrading: try `cider-jack-in' in a Babashka project without
+;; this. If it works, this is no longer needed.
+(add-to-list 'version-regexp-alist '("^[-._+ ]?sci$" . -4))
+
 ;; CIDER's dynamic font lock doesn't highlight locals as functions, and it
 ;; finds the locals of `(def v (f x))` as if `(f x)` were an arglist. So
 ;; `f` is taken for a local, and isn't highlighted as a function.
