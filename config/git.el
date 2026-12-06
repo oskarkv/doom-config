@@ -21,8 +21,7 @@
   (interactive)
   (apply #'magit-diff-range "dev" (magit-diff-arguments)))
 
-;; Add the two commands above to the diff menu (d in magit), after
-;; "Show stash".
+;; Add the two commands above to the diff menu, after "Show stash".
 (after! magit-diff
   (transient-append-suffix 'magit-diff "t"
     '("m" "Diff with master" ok-magit-diff-master))
@@ -73,12 +72,13 @@ whatever FROM is bound to in that keymap, or unbound if FROM is nil."
                           ("U" nil)
                           ("R" nil))))
 
-;; The same keys in the magit-dispatch menu (M-h in magit). evil-collection
+;; The same keys in the magit-dispatch menu. evil-collection
 ;; changes the menu's keys to match its own keys in magit buffers (e.g. '
 ;; for Submodule); then use my keys for these.
 ;;
 ;; Check after upgrading: this runs after evil-collection's
-;; `evil-collection-magit-adjust-popups'. Check the keys in M-h.
+;; `evil-collection-magit-adjust-popups'. Check the keys in
+;; `magit-dispatch'.
 (defun ok-magit-dispatch-keys-a (&rest _)
   "Use my keys for some commands in `magit-dispatch'."
   (transient-suffix-put 'magit-dispatch 'magit-reset :key "R")
@@ -156,8 +156,8 @@ PROMPT is a format string, with %s for the current branch."
       "M-C-u" 'ok-move-up-15-lines
       "M-C-e" 'ok-move-down-15-lines
       "C-q" 'set-mark-command
-      ;; Reset HEAD and index to a commit, without the menu. With C-u, also
-      ;; reset the working tree.
+      ;; Reset HEAD and index to a commit, without the menu. With a prefix
+      ;; argument, also reset the working tree.
       "C-r" 'magit-reset-quickly
       "x" 'magit-unstage
       "X" 'magit-unstage-all
@@ -203,8 +203,8 @@ PROMPT is a format string, with %s for the current branch."
 (add-hook 'with-editor-mode-hook #'evil-insert-state)
 
 ;; Go through earlier commit messages (including ones from canceled commits
-;; and from commits undone with reset). Magit has these on M-p/M-n, but I
-;; use those for switching buffers.
+;; and from commits undone with reset). Magit binds these to keys I use for
+;; switching buffers.
 (map! :after git-commit
       :map git-commit-mode-map
       :nie "C-<up>" 'git-commit-prev-message
@@ -213,7 +213,7 @@ PROMPT is a format string, with %s for the current branch."
 ;;§ smerge (resolving merge conflicts)
 
 (defvar ok-smerge-map (make-sparse-keymap)
-  "Commands for resolving merge conflicts. Bound to SPC u.")
+  "Commands for resolving merge conflicts.")
 
 (map! :map ok-smerge-map
       "u" 'smerge-keep-upper

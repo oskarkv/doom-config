@@ -7,7 +7,7 @@
 
 (defun ok-clojure-mode-setup-h ()
   "Set up a Clojure buffer."
-  ;; Fill comments and docstrings (SPC f) to the docstring fill column.
+  ;; Fill comments and docstrings to the docstring fill column.
   (setq-local ok-markdown-fill-column clojure-docstring-fill-column)
   ;; Stop electric-indent from removing indentation I add by hand, e.g.
   ;; leading spaces in docstrings.
@@ -170,7 +170,7 @@ regardless of where the docstring is.)"
 
 ;;§§ Unwinding threading macros
 
-;; `clojure-unwind' (SPC ru) only knows -> and ->>, and its regexps are
+;; `clojure-unwind' only knows -> and ->>, and its regexps are
 ;; hard-coded. This is a copy that also handles my ->$, ->>$, +>$ and
 ;; +>>$. The only changes are `[-+]>` instead of `->` in the regexps, and
 ;; an optional `$` after the arrow.
@@ -221,7 +221,7 @@ With universal argument \\[universal-argument], fully unwind thread."
                 cider-font-lock-dynamically t
                 cider-prompt-for-symbol nil))
 
-;; Make `cider-find-var' a jump, so C-y jumps back.
+;; Make `cider-find-var' a jump, so that jumping back returns from it.
 (evil-add-command-properties #'cider-find-var :jump t)
 
 (add-hook 'cider-inspector-mode-hook #'evil-emacs-state)

@@ -40,7 +40,7 @@
 
 (add-hook 'org-capture-mode-hook #'evil-insert-state)
 
-;; TAB on a heading cycles through 3 states (folded, children, all), not
+;; `org-cycle' on a heading cycles through 3 states (folded, children, all), not
 ;; just the current subtree's 2.
 (after! evil-org
   (remove-hook 'org-tab-first-hook #'+org-cycle-only-current-subtree-h))
@@ -363,7 +363,8 @@ See `ok-org-fill-paragraphs' and `ok-org-fix-blank-lines'."
   (org-set-property "CUSTOM_ID" id))
 
 (defun ok-org-insert-file-link ()
-  "Insert a link to a file (like `org-insert-link' with C-u)."
+  "Insert a link to a file (like `org-insert-link' with a prefix
+argument)."
   (interactive)
   (let ((current-prefix-arg '(4)))
     (call-interactively #'org-insert-link)))

@@ -1,6 +1,6 @@
 ;;; config/elisp.el -*- lexical-binding: t; -*-
 
-;; Emacs Lisp: evaluation and documentation commands under SPC.
+;; Emacs Lisp: evaluation and documentation commands.
 
 (defun ok-eval-region (beg end)
   "Evaluate the region from BEG to END and say so.
