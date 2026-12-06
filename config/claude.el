@@ -5,8 +5,6 @@
 
 ;;§ Setup
 
-;; claude-code-ide runs Claude Code in a terminal buffer (, C opens its
-;; menu).
 (after! claude-code-ide
   ;; ghostel draws Claude Code without vterm's flicker and broken
   ;; redraws, and lets evil set the cursor shape (see Terminals in
@@ -19,14 +17,14 @@
 
 ;; I write my CLAUDE.md files (instructions for Claude Code) in org syntax.
 (add-to-list 'auto-mode-alist '("/CLAUDE\\.md\\'" . org-mode))
-;; And my Claude Code prompts, when I edit them in Emacs (C-g in Claude
-;; Code). Claude Code writes them to files named like this:
+;; And my Claude Code prompts, when I edit them in Claude Code's external
+;; editor. Claude Code writes them to files named like this:
 ;; /tmp/claude-host-1000/claude-prompt-UUID.md
 (add-to-list 'auto-mode-alist '("/claude-prompt-[^/]*\\.md\\'" . org-mode))
 
 ;; Check after upgrading: this reads claude-code-ide's internal
-;; `claude-code-ide--session'. If it stops working, å and ä go to the
-;; Claude window again, and C-z there stops opening the prompt buffer.
+;; `claude-code-ide--session'. Check that `ok-select-claude-window' still
+;; finds Claude's window.
 (defun ok-claude-buffer-p (buffer)
   "Return non-nil if BUFFER is the terminal of a Claude Code session."
   (and (boundp 'claude-code-ide--session)
@@ -70,17 +68,15 @@ Claude Code buffer with `claude-code-ide-switch-to-buffer'."
 
 ;;§ Prompt buffer
 
-;; Write prompts in an org buffer below Claude's window: C-z in the
-;; Claude window opens it, C-c C-c sends it, and C-c C-k closes it. In
-;; Claude's own prompt, evil-ghostel only edits the line the cursor is
-;; on, and C-g (Claude's own editor) hides the chat until the editor is
-;; done.
+;; Write prompts in an org buffer below Claude's window. In Claude's own
+;; prompt, evil-ghostel only edits the line the cursor is on, and Claude's
+;; external editor hides the chat until the editor is done.
 ;;
 ;; Check after upgrading: this reads Claude Code's screen: its prompt
 ;; between rows of ─, starting with ❯ and a no-break space, and "esc to
 ;; interrupt" above it while Claude works. It clears the prompt with
-;; one C-c (two quit Claude). Check that C-z still moves typed text to
-;; the prompt buffer, and leaves Claude's prompt empty.
+;; one C-c (two quit Claude). Check that `ok-claude-compose' still moves
+;; typed text to the prompt buffer, and leaves Claude's prompt empty.
 
 (defvar ok-claude-compose-height 20
   "Height in lines of the window that `ok-claude-compose' opens.")
@@ -232,7 +228,6 @@ window opens the buffer again."
 
 (map! :after evil-ghostel
       :map evil-ghostel-mode-map
-      ;; In Claude Code, opens a buffer to write the prompt in.
       :ni "C-s" (ok-conditional-key
                  (lambda () (ok-claude-buffer-p (current-buffer)))
                  #'ok-claude-compose))
@@ -248,8 +243,8 @@ For `yank-transform-functions'."
 ;; `ghostel--paste-text', and depends on Claude Code turning a typed
 ;; [Image #N] back into its image, and on a space closing its
 ;; completion list. Check that an image pasted in Claude's prompt
-;; survives C-z and sending, and that a message ending in @word is
-;; sent.
+;; survives `ok-claude-compose' and sending, and that a message ending
+;; in @word is sent.
 (defun ok-claude-compose-finish (send)
   "Close the current prompt buffer and its window.
 If SEND is non-nil, first send the buffer's text, without surrounding

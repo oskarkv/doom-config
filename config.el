@@ -252,7 +252,7 @@ in the string CHARS to FAMILY, in the default fontset."
 
 ;; Headings in code are comments with a marker right after the comment
 ;; characters: `;;§ Heading`, `;;§§ Subheading` and so on. They fold with
-;; outline-minor-mode (TAB in normal state) and are coloured like org
+;; outline-minor-mode and are coloured like org
 ;; headings. Comments starting with `;;;` or `;;;;` are just comments.
 
 (defvar ok-heading-marker "§"
@@ -288,7 +288,7 @@ Repeat it for deeper levels. Must be a single character.")
 
 ;;§ Buffers and windows
 
-;; Let `next-buffer`/`previous-buffer` (M-f/M-p) also visit REPL buffers,
+;; Let `next-buffer`/`previous-buffer` also visit REPL buffers,
 ;; which Doom otherwise considers "unreal" and skips.
 (defun ok-repl-buffer-p (buf)
   "Return non-nil if BUF is a Python or CIDER REPL buffer."
@@ -393,13 +393,13 @@ With BANG, kill it without asking to save it or to kill its processes."
 
 ;;§§ C-c C-c and C-c C-k to finish a buffer
 
-;; In buffers I write something in and then hand over, C-c C-c finishes
-;; and keeps the text, and C-c C-k finishes and throws it away, as in
-;; magit's commit message buffers. Such buffers are the ones opened with
-;; emacsclient (like Claude Code's C-g, or any program that runs
-;; $EDITOR), and my Claude prompt buffers (see config/claude.el). Magit's have
-;; the same keys from with-editor, so these commands hand over to it
-;; there.
+;; Buffers I write something in and then hand over can be finished in
+;; two ways: keeping the text, or throwing it away, as in magit's commit
+;; message buffers. Such buffers are the ones opened with emacsclient
+;; (like Claude Code's external editor, or any program that runs
+;; $EDITOR), and my Claude prompt buffers (see config/claude.el). Magit's
+;; buffers are finished by with-editor, so these commands hand over to
+;; it there.
 
 (defvar-local ok-finish-function nil
   "Function that finishes the current buffer, for `ok-finish-mode'.
@@ -408,9 +408,10 @@ it away.")
 
 (defun ok-finish-done ()
   "Finish the current buffer and keep its text.
-Call `ok-finish-function' with t. In org-mode, run org's C-c C-c
-instead, which does this through `ok-org-finish-h' when it has nothing
-else to do. Under with-editor (magit), run `with-editor-finish'."
+Call `ok-finish-function' with t. In org-mode, run
+`org-ctrl-c-ctrl-c' instead, which does this through `ok-org-finish-h'
+when it has nothing else to do. Under with-editor (magit), run
+`with-editor-finish'."
   (interactive)
   (cond ((bound-and-true-p with-editor-mode)
          (call-interactively #'with-editor-finish))
@@ -430,8 +431,8 @@ Call `ok-finish-function' with nil. Under with-editor (magit), run
 (defun ok-org-finish-h ()
   "Finish the current buffer and keep its text, if it has a finisher.
 Call `ok-finish-function' with t, and return non-nil, if
-`ok-finish-mode' is on. For `org-ctrl-c-ctrl-c-final-hook', which org
-runs when C-c C-c has nothing else to do."
+`ok-finish-mode' is on. For `org-ctrl-c-ctrl-c-final-hook', which
+`org-ctrl-c-ctrl-c' runs when it has nothing else to do."
   (when (bound-and-true-p ok-finish-mode)
     (funcall ok-finish-function t)
     t))
@@ -439,8 +440,7 @@ runs when C-c C-c has nothing else to do."
 (add-hook 'org-ctrl-c-ctrl-c-final-hook #'ok-org-finish-h)
 
 (define-minor-mode ok-finish-mode
-  "Finish the buffer with C-c C-c (keep the text) or C-c C-k (don't).
-Both call `ok-finish-function', which must be set."
+  "Minor mode for buffers finished by `ok-finish-function', which must be set."
   :keymap (define-keymap
             "C-c C-c" #'ok-finish-done
             "C-c C-k" #'ok-finish-abort))
@@ -492,7 +492,7 @@ file keeps its last saved contents."
 (add-to-list 'evil-emacs-state-modes 'term-mode)
 (delete 'term-mode evil-insert-state-modes)
 
-;; Search the whole buffer with t/f/s, not just the current line.
+;; Make evil-snipe search the whole buffer, not just the current line.
 (setq evil-snipe-scope 'buffer
       evil-snipe-repeat-scope 'buffer)
 
@@ -556,7 +556,7 @@ Useful when pasting into web forms."
 
 ;; Doom advises `evil-join` to remove comment characters when joining
 ;; lines (`+evil-join-a`), which used to be buggy. To try it again,
-;; bind E to `evil-join` instead.
+;; bind `evil-join` in place of `ok-evil-join`.
 (evil-define-operator ok-evil-join (beg end)
   "Join the selected lines."
   :motion evil-line
@@ -790,7 +790,7 @@ Then unbind TAB in KEYMAP."
 ;;§ Completion
 
 ;; Don't pop up the completion menu when idling in insert mode; only
-;; complete on demand (TAB in insert state).
+;; complete on demand.
 (setq company-idle-delay nil)
 
 (map! :after company
@@ -894,7 +894,6 @@ Does nothing if there are no candidates."
       ;; Since C-i is bound, the tab key needs its own binding.
       :n "<tab>" 'outline-cycle
       :n "S-<tab>" 'outline-cycle-buffer
-      ;; Do nothing on RET in normal state.
       :n "<return>" (cmd!)
       :prefix "SPC"
       :n "<tab>" 'consult-outline
