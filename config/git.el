@@ -17,11 +17,12 @@
 (defun ok-bury-buffer-keep-window (kill)
   "Bury the current buffer, or kill it if KILL is non-nil.
 If the selected window shows the buffer, it shows the buffer that
-`switch-to-prev-buffer' picks instead, preferring buffers that no
-window shows. The window is never deleted or resized."
+`switch-to-prev-buffer' picks instead, preferring buffers that don't
+belong in another window (see `ok-shown-elsewhere-p'). The window is
+never deleted or resized."
   (let ((buffer (current-buffer)))
     (when (eq (window-buffer) buffer)
-      (let ((switch-to-prev-buffer-skip 'visible))
+      (let ((switch-to-prev-buffer-skip #'ok-shown-elsewhere-p))
         (switch-to-prev-buffer nil 'bury)))
     (if kill
         (kill-buffer buffer)

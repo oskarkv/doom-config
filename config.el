@@ -394,6 +394,48 @@ For :after advice."
 
 (advice-add 'quit-restore-window :after #'ok-restore-preserved-sizes-a)
 
+;; Remember when each window last stopped showing each buffer, so that
+;; a buffer can be shown again where it was, and not in another window.
+
+(defun ok-window-buffer-time (window buffer)
+  "Return when WINDOW last stopped showing BUFFER, or nil.
+The time is a `float-time', recorded by `ok-record-buffer-times-h'."
+  (alist-get buffer (window-parameter window 'ok-buffer-times)))
+
+(defun ok-record-buffer-times-h (frame)
+  "Record when the windows of FRAME stopped showing their old buffers.
+For each window of FRAME that shows another buffer than at the last
+redisplay (`window-old-buffer'), set the old buffer's time in the
+window's `ok-buffer-times' parameter to now, and drop the entries of
+killed buffers. For `window-buffer-change-functions'."
+  (let ((now (float-time)))
+    (dolist (window (window-list frame 'never))
+      (let ((old (window-old-buffer window)))
+        (when (and (buffer-live-p old)
+                   (not (eq old (window-buffer window))))
+          (set-window-parameter
+           window 'ok-buffer-times
+           (cons (cons old now)
+                 (seq-remove (lambda (entry)
+                               (or (eq (car entry) old)
+                                   (not (buffer-live-p (car entry)))))
+                             (window-parameter window
+                                               'ok-buffer-times)))))))))
+
+(add-hook 'window-buffer-change-functions #'ok-record-buffer-times-h)
+
+(defun ok-shown-elsewhere-p (window buffer &rest _)
+  "Return non-nil if BUFFER belongs in another window than WINDOW.
+That is if a visible window shows BUFFER, or if another window of
+WINDOW's frame stopped showing BUFFER later than WINDOW did (see
+`ok-window-buffer-time'). For `switch-to-prev-buffer-skip'."
+  (or (get-buffer-window buffer 'visible)
+      (let ((own (ok-window-buffer-time window buffer)))
+        (seq-some (lambda (other)
+                    (when-let ((time (ok-window-buffer-time other buffer)))
+                      (or (null own) (> time own))))
+                  (delq window (window-list (window-frame window) 'never))))))
+
 (defun ok-list-buffers ()
   "Show the buffer list in another window and select it."
   (interactive)
