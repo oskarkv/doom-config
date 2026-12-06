@@ -171,6 +171,10 @@ bottom."
       ;; Mark what I paste here, so that it reaches Claude as pasted
       ;; text (see `ok-claude-compose-finish').
       (add-hook 'yank-transform-functions #'ok-mark-yanked nil t)
+      ;; Text properties are rear-sticky by default, so text typed right
+      ;; after yanked text would be marked as yanked too.
+      (setq-local text-property-default-nonsticky
+                  (cons '(ok-yanked . t) text-property-default-nonsticky))
       (ok-finish-mode)
       (ok-claude-prompt-mode))
     buffer))
