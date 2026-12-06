@@ -366,6 +366,34 @@ With BANG, kill it without asking to save it or to kill its processes."
 
 (advice-add 'evil-delete-buffer :override #'ok-evil-delete-buffer-a)
 
+;; `quit-window' gives a window back the size it had before it showed
+;; the buffer it quits, and that takes the space from or gives it to
+;; the windows next to it, even those whose size is preserved, such as
+;; Claude Code's side window. Give those their size back afterwards.
+;;
+;; Check after upgrading Emacs: check that quitting a buffer that was
+;; shown in a window next to Claude Code's leaves Claude's width alone.
+(defun ok-restore-preserved-sizes (&optional frame)
+  "Resize each window of FRAME whose size is preserved to that size.
+FRAME defaults to the selected frame. A window's size is preserved, in
+one direction, when `window-preserved-size' returns a size for it (see
+`window-preserve-size'). Resize only to the extent that the other
+windows allow."
+  (dolist (window (window-list frame 'never))
+    (dolist (horizontal '(nil t))
+      (when-let ((size (window-preserved-size window horizontal)))
+        (let ((delta (- size (window-body-size window horizontal t))))
+          (unless (zerop delta)
+            (ignore-errors
+              (window-resize window delta horizontal 'preserved t))))))))
+
+(defun ok-restore-preserved-sizes-a (&rest _)
+  "Call `ok-restore-preserved-sizes' for the selected frame.
+For :after advice."
+  (ok-restore-preserved-sizes))
+
+(advice-add 'quit-restore-window :after #'ok-restore-preserved-sizes-a)
+
 (defun ok-list-buffers ()
   "Show the buffer list in another window and select it."
   (interactive)
