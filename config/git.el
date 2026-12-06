@@ -9,7 +9,23 @@
   (setq magit-diff-refine-hunk nil
         ;; Show magit buffers in other windows, like magit does by default
         ;; (Doom changes this).
-        magit-display-buffer-function #'magit-display-buffer-traditional))
+        magit-display-buffer-function #'magit-display-buffer-traditional
+        ;; Quitting a magit buffer keeps its window (Doom's
+        ;; `magit-mode-quit-window' deletes it if magit made it).
+        magit-bury-buffer-function #'ok-bury-buffer-keep-window))
+
+(defun ok-bury-buffer-keep-window (kill)
+  "Bury the current buffer, or kill it if KILL is non-nil.
+If the selected window shows the buffer, it shows the buffer that
+`switch-to-prev-buffer' picks instead, preferring buffers that no
+window shows. The window is never deleted or resized."
+  (let ((buffer (current-buffer)))
+    (when (eq (window-buffer) buffer)
+      (let ((switch-to-prev-buffer-skip 'visible))
+        (switch-to-prev-buffer nil 'bury)))
+    (if kill
+        (kill-buffer buffer)
+      (bury-buffer buffer))))
 
 (defun ok-magit-diff-master ()
   "Diff the working tree with master."
