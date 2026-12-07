@@ -203,6 +203,42 @@ SETTINGS is an alist of buffer-local variables to set first."
              "    \"\"\"\n"
              "    return 1\n")))))
 
+;;§ Other strings
+
+(ert-deftest ok-fill-clojure-one-line-string ()
+  (should
+   (equal
+    (ok-fill-test
+     'clojure-mode
+     (concat "(f (str \"A string that is not a docstring, and that is long"
+             " enough to be filled onto more lines.\"\n"
+             "        x))")
+     ok-fill-test-clojure "A string")
+    (concat "(f (str \"A string that is not a docstring, and that is long"
+            " enough to be\n"
+            "         filled onto more lines.\"\n"
+            "        x))"))))
+
+(ert-deftest ok-fill-clojure-string-ignores-indentation ()
+  ;; The lines after the first start at column 0, at less than the text
+  ;; column, and at it, and all end up at the text column.
+  (dolist (indents '((0 0) (6 9) (9 4)))
+    (should
+     (equal
+      (ok-fill-test
+       'clojure-mode
+       (concat "(f (str \"A string that is not a docstring, and that is\n"
+               (make-string (car indents) ?\s)
+               "split onto lines\n"
+               (make-string (cadr indents) ?\s)
+               "with different indentation.\"\n"
+               "        x))")
+       ok-fill-test-clojure "A string")
+      (concat "(f (str \"A string that is not a docstring, and that is split"
+              " onto lines\n"
+              "         with different indentation.\"\n"
+              "        x))")))))
+
 ;;§ Filling twice
 
 (ert-deftest ok-fill-twice-changes-nothing ()

@@ -116,8 +116,18 @@ indentation. Return nil if there's no string."
   (string-match "\\`[ \t]*" line)
   (match-end 0))
 
+(defun ok--docstring-p (start)
+  "Return non-nil if the string starting at START is a docstring.
+That is, if the major mode's font lock gives it `font-lock-doc-face'."
+  (save-excursion
+    (font-lock-ensure start (min (1+ start) (point-max)))
+    (memq 'font-lock-doc-face (ensure-list (get-text-property start 'face)))))
+
 (defun ok--fill-string (start end)
-  "Fill the string between START and END (delimiters included)."
+  "Fill the string between START and END (delimiters included).
+The lines after the first line up with the text after the opening quote,
+plus their indentation beyond that. A docstring instead keeps the
+smallest indentation of those lines, see `ok-markdown-docstring-indent'."
   (let* ((dlen (ok--delimiter-length start))
          (open-end (+ start dlen))
          (close-beg (- end dlen))
@@ -134,7 +144,12 @@ indentation. Return nil if there's no string."
          (text-col (save-excursion (goto-char open-end) (current-column)))
          (indents (mapcar #'ok--indentation
                           (seq-remove #'string-blank-p rest)))
-         (indent (cond (indents (apply #'min indents))
+         ;; A newline typed in a string starts the next line at column 0,
+         ;; so the indentation of the lines of an ordinary string says
+         ;; little. Only indentation beyond the text column is kept, for
+         ;; e.g. list items.
+         (indent (cond ((not (ok--docstring-p start)) text-col)
+                       (indents (apply #'min indents))
                        (ok-markdown-docstring-indent)
                        ((= dlen 3)
                         (save-excursion
@@ -156,7 +171,11 @@ indentation. Return nil if there's no string."
                                     (concat "\n"
                                             (if (string-blank-p line)
                                                 ""
-                                              (substring line indent))))
+                                              (substring
+                                               line
+                                               (min indent
+                                                    (ok--indentation
+                                                     line))))))
                                   rest
                                   "")))
          (filled (substring (ok--fill-markdown-string
