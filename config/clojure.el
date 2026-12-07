@@ -235,6 +235,21 @@ With universal argument \\[universal-argument], fully unwind thread."
 ;; this. If it works, this is no longer needed.
 (add-to-list 'version-regexp-alist '("^[-._+ ]?sci$" . -4))
 
+;; CIDER picks the REPL to jack in from build files such as bb.edn, and
+;; ignores shebang lines. Without a build file it uses
+;; `cider-jack-in-default', so setting that makes Babashka scripts outside
+;; of projects get a Babashka REPL.
+(defun ok-cider-babashka-for-bb-scripts-h ()
+  "Make `cider-jack-in' start Babashka if the buffer has a bb shebang.
+Sets `cider-jack-in-default' to `babashka' in the buffer if its first
+line starts with #! and has the word bb, as in #!/usr/bin/env bb."
+  (when (save-excursion
+          (goto-char (point-min))
+          (looking-at "#!.*\\_<bb\\_>"))
+    (setq-local cider-jack-in-default 'babashka)))
+
+(add-hook 'clojure-mode-hook #'ok-cider-babashka-for-bb-scripts-h)
+
 ;; CIDER's dynamic font lock doesn't highlight locals as functions, and it
 ;; finds the locals of `(def v (f x))` as if `(f x)` were an arglist. So
 ;; `f` is taken for a local, and isn't highlighted as a function.
