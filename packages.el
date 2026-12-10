@@ -37,8 +37,8 @@
 
 (package! rainbow-delimiters)
 
-;; Claude Code in an Emacs buffer (vterm), connected to Emacs over MCP so
-;; Claude sees the open file and selection and shows its edits in ediff.
-;; Set up in config.el, under Claude Code.
-(package! claude-code-ide
-  :recipe (:host github :repo "manzaltu/claude-code-ide.el"))
+;; AI agents (Claude, by default) in an Emacs buffer, over the Agent Client
+;; Protocol. Set up in config/agent-shell.el.
+(package! shell-maker)
+(package! acp)
+(package! agent-shell)

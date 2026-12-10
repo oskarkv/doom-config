@@ -45,25 +45,6 @@
 (setq doom-font (font-spec :family "monospace" :size 14)
       doom-theme 'doom-molokai)
 
-(defvar ok-char-families
-  (list
-   ;; Claude Code shows ⧉ in its prompt. My font lacks it, and the math
-   ;; font Emacs falls back to makes the line half again as tall.
-   (cons "⧉" "FreeMono"))
-  "Maps strings of characters to the font family to show them in.
-See `ok-set-char-families-h'.")
-
-(defun ok-set-char-families-h ()
-  "Set fonts by character from `ok-char-families'.
-For every pair (CHARS . FAMILY) in it, set the font of every character
-in the string CHARS to FAMILY, in the default fontset."
-  (pcase-dolist (`(,chars . ,family) ok-char-families)
-    (seq-doseq (char chars)
-      (set-fontset-font t char (font-spec :family family)))))
-
-;; Doom resets the fontsets when it sets the fonts, so set these after.
-(add-hook 'after-setting-font-hook #'ok-set-char-families-h)
-
 ;; Start frames 101 columns wide.
 (add-to-list 'default-frame-alist '(width . 101))
 
@@ -318,20 +299,18 @@ negative N counts backwards."
 ;; this to get plain `other-window'.
 (defun ok-other-window (count)
   "Select the COUNTth next window, like plain `other-window'.
-Skip windows that show Claude Code; `ok-select-claude-window' goes
-there."
+Skip windows that show an AI agent."
   (interactive "p")
-  (select-window (ok-nth-next-window count #'ok-claude-window-p)))
+  (select-window (ok-nth-next-window count #'ok-agent-window-p)))
 
 (defun ok-ace-window (arg)
-  "Run `ace-window' with ARG, but leave out windows that show Claude Code.
-`ok-select-claude-window' goes there."
+  "Run `ace-window' with ARG, but leave out windows that show an AI agent."
   (interactive "p")
   ;; Load it first, so that `let' binds the variable dynamically.
   (require 'ace-window)
   (let ((aw-ignored-buffers
          (append (mapcar #'buffer-name
-                         (seq-filter #'ok-claude-buffer-p (buffer-list)))
+                         (seq-filter #'ok-agent-shell-buffer-p (buffer-list)))
                  aw-ignored-buffers)))
     (ace-window arg)))
 
@@ -467,7 +446,7 @@ WINDOW's frame stopped showing BUFFER later than WINDOW did (see
 ;; two ways: keeping the text, or throwing it away, as in magit's commit
 ;; message buffers. Such buffers are the ones opened with emacsclient
 ;; (like Claude Code's external editor, or any program that runs
-;; $EDITOR), and my Claude prompt buffers (see config/claude.el). Magit's
+;; $EDITOR). Magit's
 ;; buffers are finished by with-editor, so these commands hand over to
 ;; it there.
 
@@ -753,13 +732,13 @@ Then unbind TAB in KEYMAP."
       :m "H" 'evil-ex-search-previous
       :m "å" 'ok-ace-window
       :m "ä" 'ok-other-window
-      :m "ö" 'ok-select-claude-window
+      :m "ö" 'ok-select-agent-window
       :m "Ä" 'evil-window-prev
       ;; The same keys in my Spanish layout, where the keys of å, ä and ö
       ;; type ñ, ´ (a dead key) and ¿, and Shift+ä types Ü.
       :m "ñ" 'ok-ace-window
       :m [dead-acute] 'ok-other-window
-      :m "¿" 'ok-select-claude-window
+      :m "¿" 'ok-select-agent-window
       :m "Ü" 'evil-window-prev
       :m "C-q" 'evil-visual-block
       :m "C-y" 'better-jumper-jump-backward
@@ -843,7 +822,7 @@ Then unbind TAB in KEYMAP."
       :desc "Load config" "d" (cmd! (load-file "~/.doom.d/config.el"))
       :desc "Webpaste buffer" "h" 'webpaste-paste-buffer
       :desc "List buffers" "l" 'ok-list-buffers
-      :desc "Claude Code" "c" 'claude-code-ide-menu
+      :desc "Agent shell" "c" 'ok-agent-shell-menu
       :desc "code" "C" doom-leader-code-map
       "e" 'eval-expression
       "k" 'org-capture
@@ -1014,8 +993,7 @@ Does nothing if there are no candidates."
 
 ;;§§ Terminals
 
-;; Settings for the terminals vterm and ghostel (Claude Code runs in
-;; ghostel, see config/claude.el).
+;; Settings for the terminals vterm and ghostel.
 
 ;; A terminal wraps its own lines, so Emacs must not wrap them again.
 ;; With `global-visual-line-mode' (see UI), a line as wide as the window
@@ -1068,9 +1046,7 @@ newline in its prompt; shells read it as RET."
           ;; and C-w deletes the word before the cursor.
           :i [tab] 'vterm-send-tab
           :i "C-e" (cmd! (vterm-send-key "w" nil nil t))
-          ;; S-RET inserts a newline elsewhere. claude-code-ide binds it
-          ;; itself, but in Emacs's local map, which evil's insert state
-          ;; map beats.
+          ;; S-RET inserts a newline elsewhere.
           :i "S-<return>" #'ok-terminal-send-newline
           ;; Terminal programs use ESC and C-g (Claude cancels with ESC,
           ;; and C-g opens its prompt in $EDITOR), so send them there in
@@ -1129,4 +1105,4 @@ fresh Emacs instead."
 (load! "config/python")
 (load! "config/org")
 (load! "config/git")
-(load! "config/claude")
+(load! "config/agent-shell")
