@@ -264,15 +264,30 @@ several, it cycles through them).
   `agent-shell-display-action'.
 - If there are no agent shells, run `agent-shell'.
 
+When the first two cases select an agent shell and the current buffer
+is not one, insert the context that `agent-shell' would insert (see
+`agent-shell-context-sources', such as the active region) into that
+shell's prompt.
+
 With ARG, run `agent-shell' with ARG."
   (interactive "P")
   (require 'agent-shell)
-  (let ((window (seq-find #'ok-agent-window-p
-                          (window-list-1 (next-window nil nil 'visible)
-                                         nil
-                                         'visible)))
-        (buffer (or (seq-first (agent-shell-project-buffers))
-                    (seq-first (agent-shell-buffers)))))
+  (let* ((window (seq-find #'ok-agent-window-p
+                           (window-list-1 (next-window nil nil 'visible)
+                                          nil
+                                          'visible)))
+         (buffer (or (seq-first (agent-shell-project-buffers))
+                     (seq-first (agent-shell-buffers))))
+         (target (if window (window-buffer window) buffer))
+         ;; Read before leaving the current buffer, whose region it is.
+         ;;
+         ;; Check after upgrading: this uses agent-shell's internal
+         ;; `agent-shell--context'. Check that this command, with lines
+         ;; selected in a file, puts them in the shell's prompt.
+         (context (and target
+                       (not arg)
+                       (not (ok-agent-shell-buffer-p (current-buffer)))
+                       (agent-shell--context :shell-buffer target))))
     (cond
      (arg
       (agent-shell arg))
@@ -285,7 +300,9 @@ With ARG, run `agent-shell' with ARG."
      (buffer
       (select-window (display-buffer buffer agent-shell-display-action)))
      (t
-      (agent-shell)))))
+      (agent-shell)))
+    (when context
+      (agent-shell-insert :text context :shell-buffer target))))
 
 ;; Its macro, below, has no autoload.
 (require 'transient)
