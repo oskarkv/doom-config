@@ -27,6 +27,33 @@
         (agent-shell-make-environment-variables
          "CLAUDE_CODE_EXECUTABLE" (lambda () (executable-find "claude")))))
 
+;; The model option that follows Claude Code's default is named "Default
+;; (recommended)", which is what the header and mode line show. Its
+;; description is the model it currently is, such as "Opus 5.5", so show
+;; that instead.
+;;
+;; Check after upgrading: this uses agent-shell's internal
+;; `agent-shell--current-model-id' and `agent-shell--get-available-models',
+;; and expects claude-agent-acp to call the option "default" and describe
+;; it with the model's name. Check that the header names the model.
+(defun ok-agent-shell-model-name-a (orig state)
+  "Return the name of STATE's current model, naming the default model.
+If the current model's ID is \"default\" and its description is not
+empty, return the description followed by \" (default)\". Otherwise, return
+what ORIG, `agent-shell-get-model-name', returns for STATE."
+  (let* ((id (agent-shell--current-model-id state))
+         (description
+          (and (equal id "default")
+               (map-elt (seq-find (lambda (model)
+                                    (equal (map-elt model :model-id) id))
+                                  (agent-shell--get-available-models state))
+                        :description))))
+    (if (and (stringp description) (not (string-empty-p description)))
+        (concat description " (default)")
+      (funcall orig state))))
+
+(advice-add 'agent-shell-get-model-name :around #'ok-agent-shell-model-name-a)
+
 (map! :after agent-shell
       :map agent-shell-mode-map
       ;; C-c C-c and S-RET send the prompt (C-c C-c in place of
