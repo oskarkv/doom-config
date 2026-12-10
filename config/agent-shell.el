@@ -112,6 +112,59 @@ See `ok-agent-shell-insert-in-input'."
   (interactive)
   (ok-agent-shell-insert-in-input #'evil-insert-line nil))
 
+;; The transcript above the prompt is read-only, so evil's paste commands
+;; fail there. Paste into the prompt instead, and stay in the transcript,
+;; so that more can be copied from it.
+(defun ok-agent-shell-paste-in-input (command at-end)
+  "Run COMMAND, an evil paste command, or paste into the input.
+If point is in the input area of the live prompt, call COMMAND
+interactively. Otherwise, insert the text of evil's current register
+(the one given with \" or else the unnamed one), without text
+properties, at the end of the input area if AT-END is non-nil, and at
+its start otherwise, and leave point where it is.
+
+Linewise text (yanked as whole lines) loses its final newline and goes
+on lines of its own: at the end, after a newline, unless the input is
+empty or ends with one; at the start, before a newline, unless the
+input is empty."
+  ;; Check after upgrading: see `ok-agent-shell-insert-in-input'. This
+  ;; also recognizes linewise text by evil's `evil-yank-line-handler' in
+  ;; its `yank-handler' property, as evil's paste commands do. Check
+  ;; that p above the prompt puts lines yanked with yy on lines of their
+  ;; own.
+  (if (agent-shell--point-in-live-input-p)
+      (call-interactively command)
+    (let* ((text (or (evil-get-register (or evil-this-register ?\") t)
+                     (user-error "Nothing to paste")))
+           (linewise (eq (car-safe (get-text-property 0 'yank-handler text))
+                         #'evil-yank-line-handler))
+           (body (substring-no-properties
+                  (if linewise (string-remove-suffix "\n" text) text)))
+           (start (if comint-last-prompt
+                      (marker-position (cdr comint-last-prompt))
+                    (point-max)))
+           (empty (= start (point-max))))
+      (save-excursion
+        (goto-char (if at-end (point-max) start))
+        (insert (cond ((or (not linewise) empty) body)
+                      ((not at-end) (concat body "\n"))
+                      ((eq (char-before) ?\n) body)
+                      (t (concat "\n" body)))))
+      (setq evil-this-register nil)
+      (message "Pasted at the %s of the prompt" (if at-end "end" "start")))))
+
+(defun ok-agent-shell-paste-after ()
+  "Run `evil-paste-after', or paste at the end of the input.
+See `ok-agent-shell-paste-in-input'."
+  (interactive)
+  (ok-agent-shell-paste-in-input #'evil-paste-after t))
+
+(defun ok-agent-shell-paste-before ()
+  "Run `evil-paste-before', or paste at the start of the input.
+See `ok-agent-shell-paste-in-input'."
+  (interactive)
+  (ok-agent-shell-paste-in-input #'evil-paste-before nil))
+
 ;; Normal state keys for moving around the transcript. They are bound from
 ;; this hook, which runs after evil-collection binds its own keys in
 ;; agent-shell, since some of them are the same keys.
@@ -122,7 +175,8 @@ See `ok-agent-shell-insert-in-input'."
 ;; - C-n and C-i replace the prompt being typed with the previous and
 ;;   next one in the prompt history.
 ;; - When point is above the prompt being typed, a and A enter insert
-;;   state at the end of the prompt, and l and L at its start.
+;;   state at the end of the prompt, and l and L at its start. p and P
+;;   paste at its end and start, without moving point.
 ;; - The tab key expands or collapses the tool call (or other foldable
 ;;   item) at point, and S-tab expands or collapses all of them.
 ;;
@@ -142,6 +196,8 @@ See `ok-agent-shell-insert-in-input'."
           :n "A" #'ok-agent-shell-append-line
           :n "l" #'ok-agent-shell-insert
           :n "L" #'ok-agent-shell-insert-line
+          :n "p" #'ok-agent-shell-paste-after
+          :n "P" #'ok-agent-shell-paste-before
           :n "C-n" #'comint-previous-input
           :n "C-i" #'comint-next-input
           :n "<tab>" #'agent-shell-ui-toggle-fragment
