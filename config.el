@@ -15,15 +15,18 @@
 
 ;;§ Libraries
 
-;; My own libraries live in `lisp/`.
+;; My own libraries live in `lisp/`. They require each other, so they
+;; must be on the load path.
 (add-load-path! "lisp")
 
+;; Loaded with `load!', not `require', so that loading this file again
+;; reloads them too (`require' does nothing for a loaded feature).
 ;; Small helpers shared by my config and libraries (comment blocks etc.).
-(require 'utils)
+(load! "lisp/utils")
 ;; Structural editing of s-expressions with evil (bound in prog-mode).
-(require 'esexp)
+(load! "lisp/esexp")
 ;; Fill comments and docstrings as markdown.
-(require 'fill-as-markdown)
+(load! "lisp/fill-as-markdown")
 
 ;;§ Personal info
 
