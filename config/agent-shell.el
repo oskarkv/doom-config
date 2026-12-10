@@ -67,6 +67,11 @@ what ORIG, `agent-shell-get-model-name', returns for STATE."
       :i [return] #'newline
       :ni [escape] #'agent-shell-interrupt)
 
+(map! :after agent-shell
+      :map agent-shell-mode-map
+      :prefix "SPC"
+      :n "d" #'agent-shell-help-menu)
+
 ;; Let C-i be my own binding (see `ok-move-TAB-to-tab' in config.el).
 (after! agent-shell (ok-move-TAB-to-tab agent-shell-mode-map))
 
